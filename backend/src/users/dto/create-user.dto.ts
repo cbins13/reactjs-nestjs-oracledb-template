@@ -8,7 +8,7 @@ export class CreateUserDto {
   @MaxLength(255)
   username: string;
 
-  @ApiProperty({ example: 'secretPassword', maxLength: 255, description: 'Plain password (hash before storing in production)' })
+  @ApiProperty({ example: 'secretPassword', maxLength: 255, description: 'Stored as bcrypt hash' })
   @IsString()
   @IsNotEmpty()
   @MaxLength(255)

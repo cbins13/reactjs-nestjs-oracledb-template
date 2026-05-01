@@ -7,6 +7,7 @@ import { UserRole } from '../roles/entities/user-role.entity';
 import { ModuleCategory } from '../module-categories/entities/module-category.entity';
 import { SysModule } from '../sys-modules/entities/sys-module.entity';
 import { RoleModule } from '../sys-modules/entities/role-module.entity';
+import { RefreshToken } from '../auth/entities/refresh-token.entity';
 
 export const databaseConfig = (): TypeOrmModuleOptions => ({
   type: 'oracle',
@@ -16,7 +17,7 @@ export const databaseConfig = (): TypeOrmModuleOptions => ({
   username: process.env.DATABASE_USER ?? 'dev',
   password: process.env.DATABASE_PASSWORD ?? 'DevPass123!',
   ...oraclePoolOptions(),
-  entities: [User, Role, UserRole, ModuleCategory, SysModule, RoleModule],
+  entities: [User, Role, UserRole, ModuleCategory, SysModule, RoleModule, RefreshToken],
 
   // Schema is managed by Oracle init SQL scripts (docker/oracle/init/).
   // TypeORM migrations handle every schema change from the baseline onward.

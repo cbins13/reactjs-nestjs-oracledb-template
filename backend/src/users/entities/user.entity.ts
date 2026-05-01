@@ -1,4 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
+import { Exclude } from 'class-transformer';
 import {
   Column,
   CreateDateColumn,
@@ -20,6 +21,7 @@ export class User {
   username: string;
 
   @Column({ name: 'PASSWORD', type: 'nvarchar2', length: 255 })
+  @Exclude({ toPlainOnly: true })
   @ApiProperty({ example: '$2b$10$...', description: 'Bcrypt-hashed password' })
   password: string;
 

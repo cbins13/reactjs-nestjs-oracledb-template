@@ -9,6 +9,7 @@ import { UserRole } from '../roles/entities/user-role.entity';
 import { ModuleCategory } from '../module-categories/entities/module-category.entity';
 import { SysModule } from '../sys-modules/entities/sys-module.entity';
 import { RoleModule } from '../sys-modules/entities/role-module.entity';
+import { RefreshToken } from '../auth/entities/refresh-token.entity';
 
 // Standalone DataSource used by the TypeORM CLI and seed runner.
 // Not injected into NestJS DI — database.config.ts handles that.
@@ -23,7 +24,7 @@ const options: DataSourceOptions & SeederOptions = {
   password: process.env.DATABASE_PASSWORD ?? 'DevPass123!',
   ...oraclePoolOptions(),
 
-  entities: [User, Role, UserRole, ModuleCategory, SysModule, RoleModule],
+  entities: [User, Role, UserRole, ModuleCategory, SysModule, RoleModule, RefreshToken],
 
   // Migrations — TypeORM tracks which have run in TYPEORM_MIGRATIONS table.
   migrations: ['src/database/migrations/*.ts'],

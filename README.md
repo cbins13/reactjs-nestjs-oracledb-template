@@ -22,6 +22,7 @@ A full-stack local development environment running in Docker Compose.
   - [Connecting via SQL\*Plus](#connecting-via-sqlplus)
   - [Connecting via a GUI client](#connecting-via-a-gui-client)
 - [API Documentation (Swagger)](#api-documentation-swagger)
+- [Authentication (JWT)](#authentication-jwt)
 - [Development Workflow](#development-workflow)
   - [Hot-reload](#hot-reload)
   - [Database migrations](#database-migrations)
@@ -231,8 +232,8 @@ TypeORM passes **`poolSize`** to node-oracledb as **`poolMax`** and merges **`ex
 ### Connecting via SQL\*Plus
 
 ```bash
-# Open an interactive SQL*Plus session inside the container
-docker exec -it oracle sqlplus dev/DevPass123!@//localhost:1521/XEPDB1
+# Bash/Git Bash: quote the connect string so ! in the password is not history-expanded
+docker exec -it oracle sqlplus 'dev/DevPass123!@//localhost:1521/XEPDB1'
 ```
 
 ### Connecting via a GUI client
@@ -256,12 +257,32 @@ The backend auto-generates interactive API documentation via `@nestjs/swagger`.
 **URL:** http://localhost:3000/docs
 
 Features:
-- All endpoints grouped by tag (health, users, roles, module-categories, sys-modules)
+- All endpoints grouped by tag (health, **auth**, users, roles, module-categories, sys-modules)
 - Request body schemas with validation rules and examples
 - Response schemas with HTTP status codes
 - Bearer token authorization (click **Authorize** and paste a JWT)
 - Search / filter bar
 - Authorization persists across page refreshes
+
+---
+
+## Authentication (JWT)
+
+Implements NestJS **Passport JWT** (`@nestjs/jwt`, `@nestjs/passport`, `passport-jwt`) with a global guard and `@Public()` on routes that stay anonymous.
+
+| Endpoint | Auth | Description |
+|---|---|---|
+| `POST /auth/login` | Public | Username/password; returns **accessToken** (JWT) + opaque **refreshToken** |
+| `POST /auth/refresh` | Public | Body `{ "refreshToken" }`; rotates refresh row and returns new tokens |
+| `POST /auth/logout` | Bearer access | Optional body `{ "refreshToken" }` revokes one session; omit body to revoke **all** refresh rows for the user |
+| `GET /auth/me` | Bearer access | Returns `userId`, `username`, `roles` from the JWT |
+
+- Access token payload: `sub` (user id), `username`, `roles` (role **codes** from `USER_ROLE` / active roles only).
+- Refresh tokens are **opaque** (base64url); only **SHA-256** is stored in `REFRESH_TOKEN`.
+- Dev users (`admin` / `dev.user`) use **bcrypt** passwords (`admin123` / `dev123`) via init SQL or migration `HashDevUserPasswords`.
+- Run migrations after pulling: `docker exec -it backend npm run migration:run` (creates `REFRESH_TOKEN` and may hash legacy plain passwords).
+
+Set **`JWT_SECRET`** to a long random value in production. Tune **`JWT_ACCESS_EXPIRES_IN`** / **`JWT_REFRESH_EXPIRES_IN`** (e.g. `15m`, `7d`).
 
 ---
 
@@ -354,6 +375,17 @@ docker exec -it frontend sh
 docker exec -it oracle bash
 ```
 
+**Backend unhealthy after `package.json` changes:** The backend uses a named volume for `node_modules`, so new dependencies are not picked up until you refresh it:
+
+```bash
+docker compose build backend
+docker compose run --rm backend npm install
+docker compose up -d backend
+```
+
+Alternatively, remove only the backend modules volume (then run `npm install` as above):  
+`docker volume rm react-nestjs-oracle_backend_node_modules` (compose project name may prefix the volume).
+
 ### Logs
 
 ```bash
@@ -399,6 +431,11 @@ DB_POOL_MIN=2
 DB_POOL_INCREMENT=2
 DB_POOL_TIMEOUT=60
 
+# JWT (HS256 access token; refresh rows in REFRESH_TOKEN)
+JWT_SECRET=change-this-to-a-long-random-string-in-production-min-32-chars
+JWT_ACCESS_EXPIRES_IN=15m
+JWT_REFRESH_EXPIRES_IN=7d
+
 # Frontend (Vite)
 VITE_API_URL=http://localhost:3000
 ```
@@ -419,6 +456,8 @@ VITE_API_URL=http://localhost:3000
 ### Backend
 - NestJS 11 with TypeORM 0.3 and `oracledb` — **thin** (default) or **thick** with Oracle Instant Client (`ORACLE_DRIVER_MODE`, `ORACLE_CLIENT_LIB_DIR`)
 - Configurable connection pool via `DB_POOL_*` environment variables
+- **JWT authentication**: `POST /auth/login`, `POST /auth/refresh`, `POST /auth/logout`, `GET /auth/me`; global `JwtAuthGuard` + `@Public()`; opaque refresh tokens in `REFRESH_TOKEN` table (rotated on refresh)
+- Passwords stored with **bcrypt** (create/update user APIs hash automatically)
 - Full CRUD REST API for: Users, Roles, Module Categories, System Modules
 - Roleâ€“User assignment endpoints (`POST /roles/:id/users`)
 - Roleâ€“Module permission endpoints (`POST /sys-modules/:id/roles`) with `CTRL` string
@@ -430,6 +469,7 @@ VITE_API_URL=http://localhost:3000
 ### Database
 - Oracle XE 21c (via `gvenzl/oracle-xe:21-full`) â€” no Oracle Container Registry login required
 - Baseline schema managed by SQL init scripts (`docker/oracle/init/`)
+- `REFRESH_TOKEN` table for JWT refresh sessions (also applied via TypeORM migration)
 - Future schema changes managed by TypeORM migrations (`TYPEORM_MIGRATIONS` tracking table)
 - Seeder suite for all entities with idempotent reference data and faker-generated test users
 - Character set: `AL32UTF8`
@@ -440,10 +480,10 @@ VITE_API_URL=http://localhost:3000
 
 > This section will be updated as new features are added.
 
-- [ ] JWT authentication (login endpoint, token issuance)
+- [x] JWT authentication (login endpoint, token issuance)
 - [ ] Role-based access control guards (`@Roles()` decorator)
 - [ ] Frontend React application scaffold (pages, routing, API integration)
-- [ ] Password hashing with bcrypt
+- [x] Password hashing with bcrypt
 - [ ] Pagination and filtering on list endpoints
 - [ ] Frontend component library (shadcn/ui)
 - [ ] Unit and integration tests
