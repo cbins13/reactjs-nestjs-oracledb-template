@@ -1,0 +1,32 @@
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { IsIn, IsNotEmpty, IsNumber, IsOptional, IsString, MaxLength } from 'class-validator';
+
+export class CreateUserDto {
+  @ApiProperty({ example: 'john.doe', maxLength: 255 })
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(255)
+  username: string;
+
+  @ApiProperty({ example: 'secretPassword', maxLength: 255, description: 'Plain password (hash before storing in production)' })
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(255)
+  password: string;
+
+  @ApiProperty({ example: 'John Doe', maxLength: 255 })
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(255)
+  displayname: string;
+
+  @ApiPropertyOptional({ example: 'ACTIVE', enum: ['ACTIVE', 'INACTIVE'], default: 'ACTIVE' })
+  @IsOptional()
+  @IsIn(['ACTIVE', 'INACTIVE'])
+  userstatus?: string = 'ACTIVE';
+
+  @ApiPropertyOptional({ example: 0, default: 0, description: '0 = active record, 1 = archived' })
+  @IsOptional()
+  @IsNumber()
+  archived?: number = 0;
+}

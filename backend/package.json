@@ -1,0 +1,51 @@
+{
+  "name": "backend",
+  "version": "0.0.1",
+  "description": "NestJS 11 REST API backed by Oracle XE 21c",
+  "author": "",
+  "private": true,
+  "license": "UNLICENSED",
+  "scripts": {
+    "build": "nest build",
+    "format": "prettier --write \"src/**/*.ts\"",
+    "start": "nest start",
+    "start:dev": "nest build --webpack --webpackPath webpack-hmr.config.js --watch",
+    "start:debug": "nest start --debug --watch",
+    "start:prod": "node dist/main",
+    "typeorm": "typeorm-ts-node-commonjs",
+    "migration:create": "npm run typeorm -- migration:create src/database/migrations/",
+    "migration:generate": "npm run typeorm -- -d src/config/data-source.ts migration:generate src/database/migrations/",
+    "migration:run": "npm run typeorm -- -d src/config/data-source.ts migration:run",
+    "migration:revert": "npm run typeorm -- -d src/config/data-source.ts migration:revert",
+    "migration:show": "npm run typeorm -- -d src/config/data-source.ts migration:show",
+    "seed:run": "ts-node -r tsconfig-paths/register src/database/seeders/main.seeder.ts"
+  },
+  "dependencies": {
+    "@nestjs/common": "^11.0.7",
+    "@nestjs/core": "^11.0.7",
+    "@nestjs/platform-express": "^11.0.7",
+    "@nestjs/swagger": "^11.4.2",
+    "@nestjs/typeorm": "^11.0.0",
+    "typeorm": "^0.3.20",
+    "typeorm-extension": "^3.6.3",
+    "oracledb": "^6.7.0",
+    "class-transformer": "^0.5.1",
+    "class-validator": "^0.14.1",
+    "reflect-metadata": "^0.2.2",
+    "rxjs": "^7.8.1"
+  },
+  "devDependencies": {
+    "@faker-js/faker": "^9.8.0",
+    "@nestjs/cli": "^11.0.5",
+    "@nestjs/schematics": "^11.0.3",
+    "@types/express": "^5.0.1",
+    "@types/node": "^22.13.10",
+    "prettier": "^3.5.3",
+    "run-script-webpack-plugin": "^0.2.0",
+    "ts-loader": "^9.5.1",
+    "ts-node": "^10.9.2",
+    "typescript": "^5.8.2",
+    "webpack": "^5.99.0",
+    "webpack-node-externals": "^3.0.0"
+  }
+}
