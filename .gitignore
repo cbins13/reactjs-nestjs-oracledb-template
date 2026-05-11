@@ -36,4 +36,4 @@ coverage
 tsconfig.tsbuildinfo
 
 #dbFiles
-dbFiles
+/backend/dbFiles
