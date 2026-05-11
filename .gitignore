@@ -34,3 +34,6 @@ coverage
 
 # TypeScript
 tsconfig.tsbuildinfo
+
+#dbFiles
+dbFiles
