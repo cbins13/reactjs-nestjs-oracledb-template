@@ -1,0 +1,29 @@
+# ============================================================
+# frontend/Dockerfile.dev
+# Development image for React + Vite
+#
+# Key decisions:
+#   - node:20-alpine keeps image small (~50MB compressed)
+#   - Only package.json is copied first (layer cache for npm ci)
+#   - Source code is NOT copied — it arrives via bind mount
+#     in docker-compose.dev.yml, enabling hot module replacement
+#   - node_modules are installed INSIDE the container; an
+#     anonymous volume in compose overlays the bind-mounted
+#     host node_modules, preventing Windows path conflicts
+#   - Vite dev server binds to 0.0.0.0 so NGINX can reach it
+# ============================================================
+FROM node:20-alpine
+
+WORKDIR /app
+
+# Install dependencies (cached layer — only re-runs when package*.json changes)
+COPY package*.json ./
+RUN npm ci --include=dev
+
+# Source is bind-mounted at runtime (see docker-compose.dev.yml)
+# This EXPOSE is informational; ports are declared in compose
+EXPOSE 5173
+
+# Default command starts Vite dev server
+# Polling and HMR are configured in vite.config.ts + environment variables
+CMD ["npm", "run", "dev", "--", "--host", "0.0.0.0", "--port", "5173", "--strictPort"]

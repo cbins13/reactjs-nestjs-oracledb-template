@@ -1,0 +1,36 @@
+# Dependencies & OS files
+node_modules
+npm-debug.log*
+yarn-error.log*
+
+# Build outputs
+dist
+build
+out
+.next
+
+# Environment (never in version control)
+.env
+.env.*
+!.env.example
+
+# Logs
+logs
+*.log
+.pm2
+
+# IDE
+.idea
+.vscode
+*.swp
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Test
+coverage
+.nyc_output
+
+# TypeScript
+tsconfig.tsbuildinfo

@@ -1,0 +1,177 @@
+# ============================================================
+# docker-compose.yml — BASE configuration (never use alone)
+#
+# This file defines the shared service structure, named volumes,
+# and network topology. It is ALWAYS used in combination with
+# either docker-compose.dev.yml or docker-compose.prod.yml via
+# the Docker Compose -f flag:
+#
+#   Development:
+#     docker compose -f docker-compose.yml -f docker-compose.dev.yml up
+#
+#   Production:
+#     docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
+#
+# Design rationale (file-merging pattern):
+#   - Avoids duplication between dev and prod definitions
+#   - Base defines stable structure; overlays handle environment
+#   - Cleaner than 'extends' for multi-environment scenarios
+#
+# Network topology (3-tier isolation):
+#
+#   Internet → [proxy-net] → nginx → [app-net] → frontend
+#                                              → backend
+#                                                  ↓
+#                               [db-net internal] → oracle-db
+#
+#   - proxy-net: Only nginx has an external-facing port binding
+#   - app-net:   nginx can reach frontend and backend by name
+#   - db-net:    internal: true prevents ALL external access to Oracle
+#
+# Named volumes (production persistence):
+#   oracle-data  — Oracle datafiles, control files, redo logs
+#   oracle-logs  — Oracle alert log and trace files
+#   backend-logs — PM2 application logs
+#   nginx-logs   — NGINX access and error logs
+#   nginx-cache  — NGINX proxy cache
+#   uploads      — User-uploaded files
+# ============================================================
+
+services:
+
+  # ── Oracle Database XE 21c (gvenzl/oracle-xe) ────────────────
+  # Uses gvenzl/oracle-xe from Docker Hub — no registry login needed.
+  # Default PDB: XEPDB1  |  SID: XE
+  # APP_USER / APP_USER_PASSWORD: gvenzl auto-creates this user in XEPDB1.
+  # Init scripts in /container-entrypoint-initdb.d/ run after user creation.
+  oracle-db:
+    image: gvenzl/oracle-xe:21-slim
+    container_name: app-oracle-db
+    environment:
+      ORACLE_PASSWORD:     ${ORACLE_PASSWORD:-}
+      APP_USER:            ${APP_USER:-appuser}
+      APP_USER_PASSWORD:   ${APP_USER_PASSWORD:-}
+    volumes:
+      # Named volume for Oracle datafiles — NEVER delete this in production
+      - oracle-data:/opt/oracle/oradata
+      # Named volume for Oracle diagnostics (alert.log, traces)
+      - oracle-logs:/opt/oracle/diag
+      # Bind mount: SQL init scripts run on first container creation.
+      # gvenzl image executes scripts in /container-entrypoint-initdb.d/
+      # in alphabetical order AFTER the APP_USER is created.
+      - ./docker/oracle/init-scripts:/container-entrypoint-initdb.d
+    networks:
+      - db-net
+    # Healthcheck: gvenzl image ships healthcheck.sh in PATH.
+    # start_period: 120s — XE starts in ~60-90s (much faster than Enterprise).
+    healthcheck:
+      test: ["CMD", "healthcheck.sh"]
+      interval: 30s
+      timeout: 20s
+      retries: 10
+      start_period: 120s
+    restart: unless-stopped
+
+  # ── NestJS Backend ────────────────────────────────────────
+  backend:
+    image: dockerized-backend
+    container_name: app-backend
+    # build context and dockerfile set in overlay files
+    networks:
+      - app-net
+      - db-net     # needs Oracle access
+    depends_on:
+      oracle-db:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "require('http').get('http://localhost:3000/',(r)=>process.exit(r.statusCode<500?0:1)).on('error',()=>process.exit(1));",
+        ]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+    volumes:
+      - backend-logs:/app/logs
+      - uploads:/app/uploads
+    restart: unless-stopped
+
+  # ── React + Vite Frontend ─────────────────────────────────
+  frontend:
+    image: dockerized-frontend
+    container_name: app-frontend
+    # build context and dockerfile set in overlay files
+    networks:
+      - app-net
+    healthcheck:
+      # Dev: check Vite dev server; Prod: check nginx
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "require('http').get('http://localhost:' + (process.env.FRONTEND_HEALTH_PORT || '5173'),(r)=>process.exit(r.statusCode<500?0:1)).on('error',()=>process.exit(1));",
+        ]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+    restart: unless-stopped
+
+  # ── NGINX Reverse Proxy ───────────────────────────────────
+  nginx:
+    container_name: app-nginx
+    build:
+      context: ./nginx
+      dockerfile: Dockerfile
+    networks:
+      - proxy-net  # external ingress
+      - app-net    # reach frontend and backend by name
+    depends_on:
+      frontend:
+        condition: service_healthy
+      backend:
+        condition: service_healthy
+    volumes:
+      - nginx-logs:/var/log/nginx
+      - nginx-cache:/var/cache/nginx
+    restart: unless-stopped
+
+# ── Networks ──────────────────────────────────────────────────
+networks:
+  # External ingress network — only nginx binds host ports here
+  proxy-net:
+    driver: bridge
+
+  # Internal application network — frontend + backend + nginx
+  app-net:
+    driver: bridge
+
+  # Isolated DB network — internal: true blocks all external access
+  # Docker will not create routes from the host into this network.
+  # Only services explicitly placed on db-net can reach Oracle.
+  db-net:
+    driver: bridge
+    internal: true
+
+# ── Named Volumes ─────────────────────────────────────────────
+# Named volumes are managed by Docker. Data persists across
+# container restarts and rebuilds. To wipe data:
+#   docker compose down -v    (WARNING: destroys all volume data)
+volumes:
+  oracle-data:
+    name: ${COMPOSE_PROJECT_NAME:-app}_oracle-data
+  oracle-logs:
+    name: ${COMPOSE_PROJECT_NAME:-app}_oracle-logs
+  backend-logs:
+    name: ${COMPOSE_PROJECT_NAME:-app}_backend-logs
+  nginx-logs:
+    name: ${COMPOSE_PROJECT_NAME:-app}_nginx-logs
+  nginx-cache:
+    name: ${COMPOSE_PROJECT_NAME:-app}_nginx-cache
+  uploads:
+    name: ${COMPOSE_PROJECT_NAME:-app}_uploads

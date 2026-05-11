@@ -1,0 +1,145 @@
+# ============================================================
+# docker-compose.prod.yml — Production overlay
+#
+# Merges with docker-compose.yml:
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+#
+# What this overlay provides:
+#   - Build configuration pointing at production multi-stage Dockerfiles
+#   - NO bind mounts (immutable containers — code is baked in)
+#   - Resource limits to prevent runaway memory/CPU usage
+#   - JSON logging with rotation (prevents disk exhaustion)
+#   - Production environment variables
+#   - SSL port binding for NGINX
+#   - Zero development tooling (no ts-node-dev, no HMR)
+#
+# Immutable containers:
+#   In production, source code is compiled and baked into the image
+#   at build time. There are no bind mounts for code — only named
+#   volumes for persistent state (DB data, logs, uploads).
+#   To deploy new code: rebuild the image and replace the container.
+#   This ensures dev/prod parity and reproducible deployments.
+# ============================================================
+
+services:
+
+  backend:
+    image: dockerized-backend-prod
+    build:
+      context: ./backend
+      dockerfile: Dockerfile.prod
+    env_file:
+      - .env.production
+    environment:
+      NODE_ENV: production
+      ENABLE_SWAGGER: ${ENABLE_SWAGGER:-false}
+      DATABASE_TYPE: ${DATABASE_TYPE:-oracle}
+      DATABASE_HOST: ${DATABASE_HOST:-oracle-db}
+      DATABASE_PORT: ${DATABASE_PORT:-1521}
+      DATABASE_CONNECTION_STRING: ${DATABASE_CONNECTION_STRING:-oracle-db:1521/XEPDB1}
+      NODE_ORACLEDB_DRIVER_MODE: ${NODE_ORACLEDB_DRIVER_MODE:-thick}
+      NODE_ORACLEDB_CLIENT_LIB_DIR: ${NODE_ORACLEDB_CLIENT_LIB_DIR:-}
+      SCHEMA_1: ${SCHEMA_1:-APPUSER}
+      SCHEMA_2: ${SCHEMA_2:-APPUSER}
+      SCHEMA_3: ${SCHEMA_3:-APPUSER}
+    # No ports exposed directly — all traffic goes through NGINX
+    # Production containers only bind host ports on nginx (80, 443)
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 512M
+        reservations:
+          cpus: "0.25"
+          memory: 128M
+    logging:
+      driver: json-file
+      options:
+        max-size: "20m"
+        max-file: "5"
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "require('http').get('http://localhost:3000/',(r)=>process.exit(r.statusCode<500?0:1)).on('error',()=>process.exit(1));",
+        ]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
+
+  frontend:
+    image: dockerized-frontend-prod
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile.prod
+    env_file:
+      - .env.production
+    environment:
+      NODE_ENV: production
+    # No direct port exposure — nginx proxies to frontend:80
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 128M
+        reservations:
+          cpus: "0.1"
+          memory: 32M
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    # Override healthcheck for nginx-served static files (port 80)
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://localhost:80/nginx-health || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 15s
+
+  nginx:
+    env_file:
+      - .env.production
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      # Production config is baked into the image — no mount needed.
+      # SSL certificates are bind-mounted (never bake certs into images).
+      - ./nginx/ssl:/etc/nginx/ssl:ro
+      - nginx-logs:/var/log/nginx
+      - nginx-cache:/var/cache/nginx
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 128M
+        reservations:
+          cpus: "0.1"
+          memory: 32M
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+
+  oracle-db:
+    env_file:
+      - .env.production
+    deploy:
+      resources:
+        limits:
+          cpus: "2.0"
+          memory: 2G
+        reservations:
+          cpus: "0.5"
+          memory: 1G
+    logging:
+      driver: json-file
+      options:
+        max-size: "50m"
+        max-file: "5"
