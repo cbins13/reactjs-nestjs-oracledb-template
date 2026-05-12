@@ -37,3 +37,5 @@ tsconfig.tsbuildinfo
 
 #dbFiles
 /backend/dbFiles
+.apm/*
+.github/*
