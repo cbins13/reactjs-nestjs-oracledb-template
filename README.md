@@ -39,7 +39,6 @@ Use this root README for orientation, then follow [DOCKER.md](DOCKER.md) for ful
 | Component | Description | Link |
 | --- | --- | --- |
 | Frontend app | UI test client and route behavior | [frontend/README.md](frontend/README.md) |
-| Database access runbook | SQL verification workflow for seeded data | [docs/db-access-guide.md](docs/db-access-guide.md) |
 
 ## Prerequisites
 - Docker Desktop running with Linux containers.
