@@ -1,4 +1,4 @@
-import 'dotenv/config';
+import './load-env';
 import './oracle-thick';
 import { DataSource, DataSourceOptions } from 'typeorm';
 import { SeederOptions } from 'typeorm-extension';
@@ -13,8 +13,7 @@ import { RefreshToken } from '../auth/entities/refresh-token.entity';
 
 // Standalone DataSource used by the TypeORM CLI and seed runner.
 // Not injected into NestJS DI — database.config.ts handles that.
-// When run inside Docker, env vars come from the container environment.
-// When run locally, `dotenv/config` above loads the root .env file.
+// Load backend/.env or the project root .env before reading connection options.
 const options: DataSourceOptions & SeederOptions = {
   type: 'oracle',
   host: process.env.DATABASE_HOST ?? 'localhost',

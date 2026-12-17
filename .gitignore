@@ -1,2 +1,8 @@
 node_modules
 .env
+/backend/dist/
+/frontend/dist/
+*.tsbuildinfo
+/frontend/.next/
+/frontend/.env*
+!/frontend/.env.example

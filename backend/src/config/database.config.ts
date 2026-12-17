@@ -19,11 +19,11 @@ export const databaseConfig = (): TypeOrmModuleOptions => ({
   ...oraclePoolOptions(),
   entities: [User, Role, UserRole, ModuleCategory, SysModule, RoleModule, RefreshToken],
 
-  // Schema is managed by Oracle init SQL scripts (docker/oracle/init/).
+  // Schema is managed by Oracle init SQL scripts (backend/database/setup/).
   // TypeORM migrations handle every schema change from the baseline onward.
   synchronize: false,
 
-  // Migrations are run manually: docker exec -it backend npm run migration:run
+  // Migrations are run manually: cd backend; npm run migration:run
   migrations: [join(__dirname, '..', 'database', 'migrations', '*.{ts,js}')],
   migrationsTableName: 'TYPEORM_MIGRATIONS',
   migrationsRun: false,
