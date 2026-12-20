@@ -93,11 +93,13 @@ Run these commands from `backend/`:
 ```powershell
 npm run migration:show
 npm run migration:run
-npm run migration:generate -- DescriptiveName
-npm run migration:create -- DescriptiveName
+npx typeorm-ts-node-commonjs migration:generate src/database/migrations/DescriptiveName -d src/config/data-source.ts
+npx typeorm-ts-node-commonjs migration:create src/database/migrations/DescriptiveName
 npm run migration:revert
 npm run seed:run
 ```
+
+For a step-by-step example, see [How to create a migration](backend/src/database/migrations/README.md).
 
 Review generated migrations before applying them. The user seeder adds five users each time.
 
