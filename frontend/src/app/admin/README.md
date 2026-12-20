@@ -17,7 +17,7 @@ The page itself needs `employees.view`, so give it to every role that has any of
 ## Before you start
 
 1. **Add the permissions** by following [How to create a migration](../../../../backend/src/database/migrations/README.md).
-2. **Build the API.** This page expects the endpoints below. `backend/src/users/` is a complete example to copy.
+2. **Build the API** by following [How to create a table and its API](../../../../backend/README.md). This page expects these endpoints:
 
 | Endpoint | Decorator | Returns |
 |---|---|---|
