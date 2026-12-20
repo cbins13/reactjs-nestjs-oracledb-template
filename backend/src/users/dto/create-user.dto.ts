@@ -1,6 +1,8 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { IsEmail, IsIn, IsNotEmpty, IsNumber, IsOptional, IsString, MaxLength } from 'class-validator';
 
+// Do not give these fields default values: UpdateUserDto inherits them, so an update that leaves a
+// field out would reset it. UsersService.create applies the defaults instead.
 export class CreateUserDto {
   @ApiProperty({ example: 'john.doe', maxLength: 255 })
   @IsString()
@@ -29,10 +31,10 @@ export class CreateUserDto {
   @ApiPropertyOptional({ example: 'ACTIVE', enum: ['ACTIVE', 'INACTIVE'], default: 'ACTIVE' })
   @IsOptional()
   @IsIn(['ACTIVE', 'INACTIVE'])
-  userstatus?: string = 'ACTIVE';
+  userstatus?: string;
 
   @ApiPropertyOptional({ example: 0, default: 0, description: '0 = active record, 1 = archived' })
   @IsOptional()
   @IsNumber()
-  archived?: number = 0;
+  archived?: number;
 }

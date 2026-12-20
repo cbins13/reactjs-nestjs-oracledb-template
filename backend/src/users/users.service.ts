@@ -66,6 +66,8 @@ export class UsersService {
     const hashed = await bcrypt.hash(dto.password, BCRYPT_ROUNDS);
     const entity = this.repo.create({
       ...dto,
+      userstatus: dto.userstatus ?? 'ACTIVE',
+      archived: dto.archived ?? 0,
       password: hashed,
     });
     const saved = await this.repo.save(entity);

@@ -1,4 +1,7 @@
-import { BadRequestException, ConflictException } from '@nestjs/common';
+import 'reflect-metadata';
+import { BadRequestException, ConflictException, ValidationPipe } from '@nestjs/common';
+import { CreateUserDto } from './dto/create-user.dto';
+import { UpdateUserDto } from './dto/update-user.dto';
 import { UsersService } from './users.service';
 
 function makeUser(overrides: Record<string, unknown> = {}) {
@@ -18,6 +21,7 @@ function makeUser(overrides: Record<string, unknown> = {}) {
 
 function setup(user = makeUser()) {
   const repo = {
+    create: jest.fn((u: Record<string, unknown>) => ({ ...u })),
     findOneBy: jest.fn().mockResolvedValue(user),
     save: jest.fn((u: Record<string, unknown>) => Promise.resolve(u)),
     remove: jest.fn().mockResolvedValue(undefined),
@@ -78,6 +82,43 @@ describe('UsersService.update: session revocation', () => {
     const entry = audits.log.mock.calls[0][1];
     expect(entry.newValues).toEqual({ passwordChanged: true });
     expect(JSON.stringify(entry)).not.toContain('Plain-Text-1!');
+  });
+});
+
+/** Runs a request body through the same validation as main.ts. */
+function parse<T>(metatype: new () => T, body: object): Promise<T> {
+  const pipe = new ValidationPipe({ whitelist: true, transform: true, forbidNonWhitelisted: true });
+  return pipe.transform(body, { type: 'body', metatype });
+}
+
+describe('PATCH /users/:id body', () => {
+  it('contains only the fields that were sent', async () => {
+    const dto = await parse(UpdateUserDto, { displayname: 'Ada Lovelace' });
+    expect(JSON.parse(JSON.stringify(dto))).toEqual({ displayname: 'Ada Lovelace' });
+  });
+
+  it('does not reactivate or un-archive a user when only the name changes', async () => {
+    const { service, repo } = setup(makeUser({ userstatus: 'INACTIVE', archived: 1 }));
+    await service.update(7, await parse(UpdateUserDto, { displayname: 'Ada Lovelace' }), { userId: 1 });
+    expect(repo.save.mock.calls[0][0]).toMatchObject({ displayname: 'Ada Lovelace', userstatus: 'INACTIVE', archived: 1 });
+  });
+});
+
+describe('UsersService.create', () => {
+  const body = { username: 'grace', password: 'Plain-Text-1!', displayname: 'Grace' };
+
+  it('makes a new user active and not archived by default', async () => {
+    const { service, repo } = setup();
+    repo.findOneBy.mockResolvedValue(null);
+    await service.create(await parse(CreateUserDto, body), { userId: 1 });
+    expect(repo.save.mock.calls[0][0]).toMatchObject({ userstatus: 'ACTIVE', archived: 0 });
+  });
+
+  it('keeps the status and archived values that were sent', async () => {
+    const { service, repo } = setup();
+    repo.findOneBy.mockResolvedValue(null);
+    await service.create(await parse(CreateUserDto, { ...body, userstatus: 'INACTIVE', archived: 1 }), { userId: 1 });
+    expect(repo.save.mock.calls[0][0]).toMatchObject({ userstatus: 'INACTIVE', archived: 1 });
   });
 });
 
