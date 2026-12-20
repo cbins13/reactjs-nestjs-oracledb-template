@@ -112,6 +112,8 @@ Swagger describes the user and authentication endpoints and supports bearer auth
 
 `JWT_SECRET` is required: the API refuses to start without it. In production it must be at least 32 characters and not the `.env.example` placeholder. Configure the access token lifetime with `JWT_ACCESS_EXPIRES_IN` (default `15m`) and the refresh token lifetime with `JWT_REFRESH_EXPIRES_IN` (default `7d`). Passwords use bcrypt. Sign-in returns a short-lived JWT access token and a one-time opaque refresh token that is rotated on every use. The API reads the user's status, roles and permissions from the database on every request, so deactivating a user or changing their access takes effect immediately; the roles inside the token are informational. Deactivating or archiving a user also revokes their refresh tokens. The `admin` account created by `npm run db:setup` receives the `super-admin` role from the access-control migration.
 
+Sign-in and password change are rate limited per account (default 5 attempts per 60 seconds, configurable with `AUTH_RATE_LIMIT` and `AUTH_RATE_WINDOW_SECONDS`); extra attempts get HTTP 429 with a `Retry-After` header. Sign-in is limited by username rather than by IP address because the Next.js server makes the requests for every browser. The counters are held in the API process's memory, so they reset on restart and are not shared between instances. Use a shared store such as Redis before running more than one instance. Someone who knows a username can keep that account's sign-in throttled, which is the cost of limiting by account.
+
 Both Thin and Thick modes use connection pooling. Configure the pool with `DB_POOL_MAX`, `DB_POOL_MIN`, `DB_POOL_INCREMENT`, `DB_POOL_TIMEOUT`, and optional `DB_QUEUE_MAX`.
 
 ## Build

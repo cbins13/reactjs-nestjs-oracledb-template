@@ -27,6 +27,11 @@ export async function login(_previous: LoginState, formData: FormData): Promise<
   } catch {
     return { error: 'We could not reach the sign-in service. Please try again.', username: trimmedUsername };
   }
+  if (response.status === 429) {
+    const wait = Number(response.headers.get('retry-after'));
+    const when = Number.isFinite(wait) && wait > 0 ? `in ${Math.ceil(wait / 60) <= 1 ? 'a minute' : `${Math.ceil(wait / 60)} minutes`}` : 'shortly';
+    return { error: `Too many sign-in attempts for this account. Please try again ${when}.`, username: trimmedUsername };
+  }
   if (!response.ok) {
     return {
       error: response.status === 401 || response.status === 403

@@ -1,14 +1,16 @@
-import { Body, Controller, Get, Patch, Post, Req } from '@nestjs/common';
+import { Body, Controller, Get, Patch, Post, Req, UseGuards } from '@nestjs/common';
 import {
   ApiBearerAuth,
   ApiOkResponse,
   ApiOperation,
   ApiTags,
+  ApiTooManyRequestsResponse,
 } from '@nestjs/swagger';
 import type { Request } from 'express';
 import { auditContext } from '../audits/audit-context';
 import { AuthService } from './auth.service';
 import { Public } from './decorators/public.decorator';
+import { AuthThrottlerGuard } from './guards/auth-throttler.guard';
 import { LoginDto } from './dto/login.dto';
 import { RefreshBodyDto } from './dto/refresh-body.dto';
 import { LogoutBodyDto } from './dto/logout-body.dto';
@@ -26,8 +28,10 @@ export class AuthController {
   ) {}
 
   @Public()
+  @UseGuards(AuthThrottlerGuard)
   @Post('login')
   @ApiOperation({ summary: 'Authenticate with username/password; returns a JWT access token and an opaque refresh token' })
+  @ApiTooManyRequestsResponse({ description: 'Too many attempts for this username; see the Retry-After header' })
   @ApiOkResponse({ type: TokensResponseDto })
   login(@Body() dto: LoginDto, @Req() req: Request): Promise<TokensResponseDto> {
     return this.auth.login(dto.username, dto.password, auditContext(req));
@@ -78,6 +82,8 @@ export class AuthController {
   }
 
   @Post('me/password')
+  @UseGuards(AuthThrottlerGuard)
+  @ApiTooManyRequestsResponse({ description: 'Too many attempts; see the Retry-After header' })
   @ApiBearerAuth('access-token')
   @ApiOperation({ summary: 'Change your password; signs out other sessions and returns new tokens for this one' })
   @ApiOkResponse({ type: TokensResponseDto })
