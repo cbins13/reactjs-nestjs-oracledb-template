@@ -10,6 +10,7 @@ import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
 import { RefreshToken } from './entities/refresh-token.entity';
 import { JwtAuthGuard } from './guards/jwt-auth.guard';
+import { getJwtSecret } from './jwt-secret';
 import { JwtStrategy } from './strategies/jwt.strategy';
 import { parseDurationToMs } from './token.utils';
 
@@ -23,9 +24,7 @@ import { parseDurationToMs } from './token.utils';
     JwtModule.registerAsync({
       imports: [ConfigModule],
       useFactory: (config: ConfigService) => ({
-        secret:
-          config.get<string>('JWT_SECRET') ??
-          'dev-only-change-me-use-JWT_SECRET-env',
+        secret: getJwtSecret(config),
         signOptions: {
           expiresIn: Math.floor(
             parseDurationToMs(
