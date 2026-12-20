@@ -35,11 +35,10 @@ export async function login(_previous: LoginState, formData: FormData): Promise<
     };
   }
 
-  let tokens: { accessToken: string; refreshToken: string; expiresIn: number };
+  let tokens: { accessToken: string; expiresIn: number };
   try {
     const data = await response.json();
     if (typeof data?.accessToken !== 'string' || !data.accessToken ||
-      typeof data.refreshToken !== 'string' || !data.refreshToken ||
       !Number.isSafeInteger(data.expiresIn) || data.expiresIn <= 0) throw new Error('Invalid token response');
     tokens = data;
   } catch {
@@ -48,28 +47,12 @@ export async function login(_previous: LoginState, formData: FormData): Promise<
   const cookieStore = await cookies();
   const options = { httpOnly: true, secure: process.env.NODE_ENV === 'production', sameSite: 'lax' as const, path: '/' };
   cookieStore.set(ACCESS_COOKIE, tokens.accessToken, { ...options, maxAge: tokens.expiresIn });
-  // Retain the refresh token only for revoking this session on logout.
-  cookieStore.set(REFRESH_COOKIE, tokens.refreshToken, options);
   redirect('/dashboard');
 }
 
 export async function logout() {
   const cookieStore = await cookies();
-  const accessToken = cookieStore.get(ACCESS_COOKIE)?.value;
-  const refreshToken = cookieStore.get(REFRESH_COOKIE)?.value;
-  try {
-    if (accessToken && refreshToken) {
-      await backendFetch('/auth/logout', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${accessToken}` },
-        body: JSON.stringify({ refreshToken }),
-      });
-    }
-  } catch {
-    // Always end the local session, including when the API is unavailable.
-  } finally {
-    cookieStore.delete(ACCESS_COOKIE);
-    cookieStore.delete(REFRESH_COOKIE);
-  }
+  cookieStore.delete(ACCESS_COOKIE);
+  cookieStore.delete(REFRESH_COOKIE);
   redirect('/login');
 }

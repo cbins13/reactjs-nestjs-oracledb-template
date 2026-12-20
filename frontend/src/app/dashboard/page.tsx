@@ -26,7 +26,7 @@ export default async function DashboardPage() {
         <div className="grid gap-6 md:grid-cols-2">
           <Card>
             <CardHeader><CardTitle className="flex items-center gap-2"><ShieldCheck className="size-4 text-primary" />Your account</CardTitle><CardDescription>Your current access details.</CardDescription></CardHeader>
-            <CardContent><dl className="space-y-4 text-sm"><div className="flex justify-between gap-4"><dt className="text-muted-foreground">Username</dt><dd className="font-medium">{user.username}</dd></div><div className="flex justify-between gap-4"><dt className="text-muted-foreground">Roles</dt><dd className="text-right font-medium">{user.roles.length ? user.roles.join(', ') : 'No roles assigned'}</dd></div></dl></CardContent>
+            <CardContent><dl className="space-y-4 text-sm"><div className="flex justify-between gap-4"><dt className="text-muted-foreground">Username</dt><dd className="font-medium">{user.username}</dd></div></dl></CardContent>
           </Card>
           <Card><CardHeader><CardTitle>System status</CardTitle><CardDescription>Connection to your application services.</CardDescription></CardHeader><CardContent className="space-y-4">
               <BackendHealth />

@@ -7,6 +7,7 @@ import { JwtService } from '@nestjs/jwt';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import * as bcrypt from 'bcrypt';
+import { TransactionService } from '../database/transaction.service';
 import { UsersService } from '../users/users.service';
 import { RefreshToken } from './entities/refresh-token.entity';
 import { JwtPayload } from './interfaces/jwt-payload.interface';
@@ -24,6 +25,7 @@ export class AuthService {
     private readonly config: ConfigService,
     @InjectRepository(RefreshToken)
     private readonly refreshRepo: Repository<RefreshToken>,
+    private readonly tx: TransactionService,
   ) {}
 
   private accessExpiresSeconds(): number {
@@ -111,8 +113,6 @@ export class AuthService {
       throw new UnauthorizedException('Invalid credentials');
     }
 
-    await this.refreshRepo.remove(row);
-
     const roles = (user.userRoles ?? [])
       .filter((ur) => ur.role?.status === 'ACTIVE')
       .map((ur) => ur.role.code);
@@ -130,13 +130,22 @@ export class AuthService {
     const newHash = hashRefreshToken(rawRefresh);
     const expiresAt = this.refreshExpiresAt();
 
-    await this.refreshRepo.save(
-      this.refreshRepo.create({
-        userId: user.id,
-        tokenHash: newHash,
-        expiresAt,
-      }),
-    );
+    // Rotate atomically: consume the old token and store the new one together.
+    // If the old token was already consumed (concurrent/replayed refresh), the
+    // delete affects 0 rows and the request is rejected.
+    await this.tx.run(async (manager) => {
+      const result = await manager.delete(RefreshToken, { id: row.id });
+      if (!result.affected) {
+        throw new UnauthorizedException('Invalid or expired refresh token');
+      }
+      await manager.save(
+        manager.create(RefreshToken, {
+          userId: user.id,
+          tokenHash: newHash,
+          expiresAt,
+        }),
+      );
+    });
 
     return {
       accessToken,

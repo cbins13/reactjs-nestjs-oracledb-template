@@ -193,10 +193,10 @@ module.exports = function (updatedModules, renewedModules) {
 
 Object.defineProperty(exports, "__esModule", ({ value: true }));
 __webpack_require__(4);
-const common_1 = __webpack_require__(6);
-const core_1 = __webpack_require__(7);
-const swagger_1 = __webpack_require__(8);
-const app_module_1 = __webpack_require__(9);
+const common_1 = __webpack_require__(9);
+const core_1 = __webpack_require__(10);
+const swagger_1 = __webpack_require__(11);
+const app_module_1 = __webpack_require__(12);
 async function bootstrap() {
     const app = await core_1.NestFactory.create(app_module_1.AppModule);
     app.useGlobalInterceptors(new common_1.ClassSerializerInterceptor(app.get(core_1.Reflector)));
@@ -258,19 +258,28 @@ bootstrap();
 "use strict";
 
 Object.defineProperty(exports, "__esModule", ({ value: true }));
-const oracledb = __webpack_require__(5);
+__webpack_require__(5);
+const node_fs_1 = __webpack_require__(7);
+const oracledb = __webpack_require__(8);
 const mode = (process.env.ORACLE_DRIVER_MODE ?? 'thin').toLowerCase();
 if (mode === 'thick') {
     const libDir = process.env.ORACLE_CLIENT_LIB_DIR?.trim();
     if (!libDir) {
-        throw new Error('ORACLE_DRIVER_MODE=thick requires ORACLE_CLIENT_LIB_DIR pointing at Oracle Instant Client libraries.');
+        throw new Error('ORACLE_DRIVER_MODE=thick requires ORACLE_CLIENT_LIB_DIR pointing at Oracle Client libraries.');
     }
+    if (!(0, node_fs_1.existsSync)(libDir)) {
+        throw new Error(`ORACLE_CLIENT_LIB_DIR does not exist: ${libDir}`);
+    }
+    const configDir = process.env.ORACLE_CLIENT_CONFIG_DIR?.trim();
     try {
-        oracledb.initOracleClient({ libDir });
+        oracledb.initOracleClient({ libDir, ...(configDir ? { configDir } : {}) });
     }
     catch (err) {
         const message = err instanceof Error ? err.message : String(err);
         throw new Error(`Oracle thick mode initialization failed: ${message}`);
+    }
+    if (oracledb.thin) {
+        throw new Error('Oracle thick mode was requested but the driver is still in thin mode.');
     }
 }
 else if (mode !== 'thin') {
@@ -280,34 +289,59 @@ else if (mode !== 'thin') {
 
 /***/ }),
 /* 5 */
-/***/ ((module) => {
+/***/ ((__unused_webpack_module, exports, __webpack_require__) => {
 
 "use strict";
-module.exports = require("oracledb");
+
+Object.defineProperty(exports, "__esModule", ({ value: true }));
+const dotenv_1 = __webpack_require__(6);
+(0, dotenv_1.config)({ path: ['.env', '../.env'] });
+
 
 /***/ }),
 /* 6 */
 /***/ ((module) => {
 
 "use strict";
-module.exports = require("@nestjs/common");
+module.exports = require("dotenv");
 
 /***/ }),
 /* 7 */
 /***/ ((module) => {
 
 "use strict";
-module.exports = require("@nestjs/core");
+module.exports = require("node:fs");
 
 /***/ }),
 /* 8 */
 /***/ ((module) => {
 
 "use strict";
-module.exports = require("@nestjs/swagger");
+module.exports = require("oracledb");
 
 /***/ }),
 /* 9 */
+/***/ ((module) => {
+
+"use strict";
+module.exports = require("@nestjs/common");
+
+/***/ }),
+/* 10 */
+/***/ ((module) => {
+
+"use strict";
+module.exports = require("@nestjs/core");
+
+/***/ }),
+/* 11 */
+/***/ ((module) => {
+
+"use strict";
+module.exports = require("@nestjs/swagger");
+
+/***/ }),
+/* 12 */
 /***/ (function(__unused_webpack_module, exports, __webpack_require__) {
 
 "use strict";
@@ -320,19 +354,20 @@ var __decorate = (this && this.__decorate) || function (decorators, target, key,
 };
 Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.AppModule = void 0;
-const common_1 = __webpack_require__(6);
-const core_1 = __webpack_require__(7);
-const config_1 = __webpack_require__(10);
-const typeorm_1 = __webpack_require__(11);
-const app_controller_1 = __webpack_require__(12);
-const app_service_1 = __webpack_require__(13);
-const database_config_1 = __webpack_require__(16);
-const auth_module_1 = __webpack_require__(28);
-const jwt_auth_guard_1 = __webpack_require__(46);
-const users_module_1 = __webpack_require__(31);
-const roles_module_1 = __webpack_require__(49);
-const module_categories_module_1 = __webpack_require__(55);
-const sys_modules_module_1 = __webpack_require__(60);
+const common_1 = __webpack_require__(9);
+const core_1 = __webpack_require__(10);
+const config_1 = __webpack_require__(13);
+const typeorm_1 = __webpack_require__(14);
+const app_controller_1 = __webpack_require__(15);
+const app_service_1 = __webpack_require__(16);
+const database_config_1 = __webpack_require__(19);
+const database_module_1 = __webpack_require__(32);
+const auth_module_1 = __webpack_require__(35);
+const jwt_auth_guard_1 = __webpack_require__(53);
+const users_module_1 = __webpack_require__(38);
+const roles_module_1 = __webpack_require__(56);
+const module_categories_module_1 = __webpack_require__(62);
+const sys_modules_module_1 = __webpack_require__(67);
 let AppModule = class AppModule {
 };
 exports.AppModule = AppModule;
@@ -344,6 +379,7 @@ exports.AppModule = AppModule = __decorate([
                 envFilePath: ['.env', '../.env'],
             }),
             typeorm_1.TypeOrmModule.forRootAsync({ useFactory: database_config_1.databaseConfig }),
+            database_module_1.DatabaseModule,
             users_module_1.UsersModule,
             roles_module_1.RolesModule,
             module_categories_module_1.ModuleCategoriesModule,
@@ -363,21 +399,21 @@ exports.AppModule = AppModule = __decorate([
 
 
 /***/ }),
-/* 10 */
+/* 13 */
 /***/ ((module) => {
 
 "use strict";
 module.exports = require("@nestjs/config");
 
 /***/ }),
-/* 11 */
+/* 14 */
 /***/ ((module) => {
 
 "use strict";
 module.exports = require("@nestjs/typeorm");
 
 /***/ }),
-/* 12 */
+/* 15 */
 /***/ (function(__unused_webpack_module, exports, __webpack_require__) {
 
 "use strict";
@@ -394,10 +430,10 @@ var __metadata = (this && this.__metadata) || function (k, v) {
 var _a;
 Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.AppController = void 0;
-const common_1 = __webpack_require__(6);
-const swagger_1 = __webpack_require__(8);
-const app_service_1 = __webpack_require__(13);
-const public_decorator_1 = __webpack_require__(14);
+const common_1 = __webpack_require__(9);
+const swagger_1 = __webpack_require__(11);
+const app_service_1 = __webpack_require__(16);
+const public_decorator_1 = __webpack_require__(17);
 let AppController = class AppController {
     constructor(appService) {
         this.appService = appService;
@@ -424,7 +460,7 @@ exports.AppController = AppController = __decorate([
 
 
 /***/ }),
-/* 13 */
+/* 16 */
 /***/ (function(__unused_webpack_module, exports, __webpack_require__) {
 
 "use strict";
@@ -437,7 +473,7 @@ var __decorate = (this && this.__decorate) || function (decorators, target, key,
 };
 Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.AppService = void 0;
-const common_1 = __webpack_require__(6);
+const common_1 = __webpack_require__(9);
 let AppService = class AppService {
     getHealth() {
         return {
@@ -453,21 +489,21 @@ exports.AppService = AppService = __decorate([
 
 
 /***/ }),
-/* 14 */
+/* 17 */
 /***/ ((__unused_webpack_module, exports, __webpack_require__) => {
 
 "use strict";
 
 Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.Public = void 0;
-const common_1 = __webpack_require__(6);
-const constants_1 = __webpack_require__(15);
+const common_1 = __webpack_require__(9);
+const constants_1 = __webpack_require__(18);
 const Public = () => (0, common_1.SetMetadata)(constants_1.IS_PUBLIC_KEY, true);
 exports.Public = Public;
 
 
 /***/ }),
-/* 15 */
+/* 18 */
 /***/ ((__unused_webpack_module, exports) => {
 
 "use strict";
@@ -478,22 +514,22 @@ exports.IS_PUBLIC_KEY = 'isPublic';
 
 
 /***/ }),
-/* 16 */
+/* 19 */
 /***/ ((__unused_webpack_module, exports, __webpack_require__) => {
 
 "use strict";
 
 Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.databaseConfig = void 0;
-const path_1 = __webpack_require__(17);
-const oracle_pool_1 = __webpack_require__(18);
-const user_entity_1 = __webpack_require__(19);
-const role_entity_1 = __webpack_require__(23);
-const user_role_entity_1 = __webpack_require__(22);
-const module_category_entity_1 = __webpack_require__(26);
-const sys_module_entity_1 = __webpack_require__(25);
-const role_module_entity_1 = __webpack_require__(24);
-const refresh_token_entity_1 = __webpack_require__(27);
+const path_1 = __webpack_require__(20);
+const oracle_pool_1 = __webpack_require__(21);
+const user_entity_1 = __webpack_require__(23);
+const role_entity_1 = __webpack_require__(27);
+const user_role_entity_1 = __webpack_require__(26);
+const module_category_entity_1 = __webpack_require__(30);
+const sys_module_entity_1 = __webpack_require__(29);
+const role_module_entity_1 = __webpack_require__(28);
+const refresh_token_entity_1 = __webpack_require__(31);
 const databaseConfig = () => ({
     type: 'oracle',
     host: process.env.DATABASE_HOST ?? 'localhost',
@@ -513,20 +549,21 @@ exports.databaseConfig = databaseConfig;
 
 
 /***/ }),
-/* 17 */
+/* 20 */
 /***/ ((module) => {
 
 "use strict";
 module.exports = require("path");
 
 /***/ }),
-/* 18 */
-/***/ ((__unused_webpack_module, exports) => {
+/* 21 */
+/***/ ((__unused_webpack_module, exports, __webpack_require__) => {
 
 "use strict";
 
 Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.oraclePoolOptions = oraclePoolOptions;
+const oracle_compat_1 = __webpack_require__(22);
 function parsePositiveInt(value, fallback) {
     const n = parseInt(value ?? '', 10);
     return Number.isFinite(n) && n >= 0 ? n : fallback;
@@ -547,6 +584,10 @@ function oraclePoolOptions() {
     if (process.env.DB_QUEUE_MAX?.trim()) {
         extra.queueMax = parsePositiveInt(process.env.DB_QUEUE_MAX, 500);
     }
+    const sessionCallback = (0, oracle_compat_1.oracleSessionCallback)();
+    if (sessionCallback) {
+        extra.sessionCallback = sessionCallback;
+    }
     return {
         poolSize: poolMax,
         extra,
@@ -555,7 +596,44 @@ function oraclePoolOptions() {
 
 
 /***/ }),
-/* 19 */
+/* 22 */
+/***/ ((__unused_webpack_module, exports) => {
+
+"use strict";
+
+Object.defineProperty(exports, "__esModule", ({ value: true }));
+exports.oracleTarget = oracleTarget;
+exports.oracleSessionCallback = oracleSessionCallback;
+const TARGETS = {
+    '12.1': { optimizerFeatures: '12.1.0.2', minServerVersion: 1201000000 },
+    '12.2': { optimizerFeatures: '12.2.0.1', minServerVersion: 1202000000 },
+};
+function oracleTarget() {
+    const version = process.env.ORACLE_TARGET_VERSION?.trim();
+    if (!version) {
+        return undefined;
+    }
+    const target = TARGETS[version];
+    if (!target) {
+        throw new Error(`Invalid ORACLE_TARGET_VERSION="${version}". Use ${Object.keys(TARGETS).join(', ')} or leave it unset.`);
+    }
+    return { version, ...target };
+}
+function oracleSessionCallback() {
+    const target = oracleTarget();
+    if (!target) {
+        return undefined;
+    }
+    return (connection, _requestedTag, done) => {
+        connection
+            .execute(`ALTER SESSION SET OPTIMIZER_FEATURES_ENABLE = '${target.optimizerFeatures}'`)
+            .then(() => done(), (err) => done(err));
+    };
+}
+
+
+/***/ }),
+/* 23 */
 /***/ (function(__unused_webpack_module, exports, __webpack_require__) {
 
 "use strict";
@@ -572,10 +650,10 @@ var __metadata = (this && this.__metadata) || function (k, v) {
 var _a, _b;
 Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.User = void 0;
-const swagger_1 = __webpack_require__(8);
-const class_transformer_1 = __webpack_require__(20);
-const typeorm_1 = __webpack_require__(21);
-const user_role_entity_1 = __webpack_require__(22);
+const swagger_1 = __webpack_require__(11);
+const class_transformer_1 = __webpack_require__(24);
+const typeorm_1 = __webpack_require__(25);
+const user_role_entity_1 = __webpack_require__(26);
 let User = class User {
 };
 exports.User = User;
@@ -630,21 +708,21 @@ exports.User = User = __decorate([
 
 
 /***/ }),
-/* 20 */
+/* 24 */
 /***/ ((module) => {
 
 "use strict";
 module.exports = require("class-transformer");
 
 /***/ }),
-/* 21 */
+/* 25 */
 /***/ ((module) => {
 
 "use strict";
 module.exports = require("typeorm");
 
 /***/ }),
-/* 22 */
+/* 26 */
 /***/ (function(__unused_webpack_module, exports, __webpack_require__) {
 
 "use strict";
@@ -661,10 +739,10 @@ var __metadata = (this && this.__metadata) || function (k, v) {
 var _a, _b, _c, _d;
 Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.UserRole = void 0;
-const swagger_1 = __webpack_require__(8);
-const typeorm_1 = __webpack_require__(21);
-const user_entity_1 = __webpack_require__(19);
-const role_entity_1 = __webpack_require__(23);
+const swagger_1 = __webpack_require__(11);
+const typeorm_1 = __webpack_require__(25);
+const user_entity_1 = __webpack_require__(23);
+const role_entity_1 = __webpack_require__(27);
 let UserRole = class UserRole {
 };
 exports.UserRole = UserRole;
@@ -702,7 +780,7 @@ exports.UserRole = UserRole = __decorate([
 
 
 /***/ }),
-/* 23 */
+/* 27 */
 /***/ (function(__unused_webpack_module, exports, __webpack_require__) {
 
 "use strict";
@@ -719,10 +797,10 @@ var __metadata = (this && this.__metadata) || function (k, v) {
 var _a, _b;
 Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.Role = void 0;
-const swagger_1 = __webpack_require__(8);
-const typeorm_1 = __webpack_require__(21);
-const user_role_entity_1 = __webpack_require__(22);
-const role_module_entity_1 = __webpack_require__(24);
+const swagger_1 = __webpack_require__(11);
+const typeorm_1 = __webpack_require__(25);
+const user_role_entity_1 = __webpack_require__(26);
+const role_module_entity_1 = __webpack_require__(28);
 let Role = class Role {
 };
 exports.Role = Role;
@@ -770,7 +848,7 @@ exports.Role = Role = __decorate([
 
 
 /***/ }),
-/* 24 */
+/* 28 */
 /***/ (function(__unused_webpack_module, exports, __webpack_require__) {
 
 "use strict";
@@ -787,10 +865,10 @@ var __metadata = (this && this.__metadata) || function (k, v) {
 var _a, _b, _c, _d;
 Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.RoleModule = void 0;
-const swagger_1 = __webpack_require__(8);
-const typeorm_1 = __webpack_require__(21);
-const role_entity_1 = __webpack_require__(23);
-const sys_module_entity_1 = __webpack_require__(25);
+const swagger_1 = __webpack_require__(11);
+const typeorm_1 = __webpack_require__(25);
+const role_entity_1 = __webpack_require__(27);
+const sys_module_entity_1 = __webpack_require__(29);
 let RoleModule = class RoleModule {
 };
 exports.RoleModule = RoleModule;
@@ -836,7 +914,7 @@ exports.RoleModule = RoleModule = __decorate([
 
 
 /***/ }),
-/* 25 */
+/* 29 */
 /***/ (function(__unused_webpack_module, exports, __webpack_require__) {
 
 "use strict";
@@ -853,10 +931,10 @@ var __metadata = (this && this.__metadata) || function (k, v) {
 var _a, _b, _c;
 Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.SysModule = void 0;
-const swagger_1 = __webpack_require__(8);
-const typeorm_1 = __webpack_require__(21);
-const module_category_entity_1 = __webpack_require__(26);
-const role_module_entity_1 = __webpack_require__(24);
+const swagger_1 = __webpack_require__(11);
+const typeorm_1 = __webpack_require__(25);
+const module_category_entity_1 = __webpack_require__(30);
+const role_module_entity_1 = __webpack_require__(28);
 let SysModule = class SysModule {
 };
 exports.SysModule = SysModule;
@@ -915,7 +993,7 @@ exports.SysModule = SysModule = __decorate([
 
 
 /***/ }),
-/* 26 */
+/* 30 */
 /***/ (function(__unused_webpack_module, exports, __webpack_require__) {
 
 "use strict";
@@ -932,9 +1010,9 @@ var __metadata = (this && this.__metadata) || function (k, v) {
 var _a, _b;
 Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.ModuleCategory = void 0;
-const swagger_1 = __webpack_require__(8);
-const typeorm_1 = __webpack_require__(21);
-const sys_module_entity_1 = __webpack_require__(25);
+const swagger_1 = __webpack_require__(11);
+const typeorm_1 = __webpack_require__(25);
+const sys_module_entity_1 = __webpack_require__(29);
 let ModuleCategory = class ModuleCategory {
 };
 exports.ModuleCategory = ModuleCategory;
@@ -983,7 +1061,7 @@ exports.ModuleCategory = ModuleCategory = __decorate([
 
 
 /***/ }),
-/* 27 */
+/* 31 */
 /***/ (function(__unused_webpack_module, exports, __webpack_require__) {
 
 "use strict";
@@ -1000,8 +1078,8 @@ var __metadata = (this && this.__metadata) || function (k, v) {
 var _a, _b, _c;
 Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.RefreshToken = void 0;
-const typeorm_1 = __webpack_require__(21);
-const user_entity_1 = __webpack_require__(19);
+const typeorm_1 = __webpack_require__(25);
+const user_entity_1 = __webpack_require__(23);
 let RefreshToken = class RefreshToken {
 };
 exports.RefreshToken = RefreshToken;
@@ -1036,7 +1114,127 @@ exports.RefreshToken = RefreshToken = __decorate([
 
 
 /***/ }),
-/* 28 */
+/* 32 */
+/***/ (function(__unused_webpack_module, exports, __webpack_require__) {
+
+"use strict";
+
+var __decorate = (this && this.__decorate) || function (decorators, target, key, desc) {
+    var c = arguments.length, r = c < 3 ? target : desc === null ? desc = Object.getOwnPropertyDescriptor(target, key) : desc, d;
+    if (typeof Reflect === "object" && typeof Reflect.decorate === "function") r = Reflect.decorate(decorators, target, key, desc);
+    else for (var i = decorators.length - 1; i >= 0; i--) if (d = decorators[i]) r = (c < 3 ? d(r) : c > 3 ? d(target, key, r) : d(target, key)) || r;
+    return c > 3 && r && Object.defineProperty(target, key, r), r;
+};
+Object.defineProperty(exports, "__esModule", ({ value: true }));
+exports.DatabaseModule = void 0;
+const common_1 = __webpack_require__(9);
+const database_info_service_1 = __webpack_require__(33);
+const transaction_service_1 = __webpack_require__(34);
+let DatabaseModule = class DatabaseModule {
+};
+exports.DatabaseModule = DatabaseModule;
+exports.DatabaseModule = DatabaseModule = __decorate([
+    (0, common_1.Global)(),
+    (0, common_1.Module)({
+        providers: [transaction_service_1.TransactionService, database_info_service_1.DatabaseInfoService],
+        exports: [transaction_service_1.TransactionService],
+    })
+], DatabaseModule);
+
+
+/***/ }),
+/* 33 */
+/***/ (function(__unused_webpack_module, exports, __webpack_require__) {
+
+"use strict";
+
+var __decorate = (this && this.__decorate) || function (decorators, target, key, desc) {
+    var c = arguments.length, r = c < 3 ? target : desc === null ? desc = Object.getOwnPropertyDescriptor(target, key) : desc, d;
+    if (typeof Reflect === "object" && typeof Reflect.decorate === "function") r = Reflect.decorate(decorators, target, key, desc);
+    else for (var i = decorators.length - 1; i >= 0; i--) if (d = decorators[i]) r = (c < 3 ? d(r) : c > 3 ? d(target, key, r) : d(target, key)) || r;
+    return c > 3 && r && Object.defineProperty(target, key, r), r;
+};
+var __metadata = (this && this.__metadata) || function (k, v) {
+    if (typeof Reflect === "object" && typeof Reflect.metadata === "function") return Reflect.metadata(k, v);
+};
+var _a;
+Object.defineProperty(exports, "__esModule", ({ value: true }));
+exports.DatabaseInfoService = void 0;
+const common_1 = __webpack_require__(9);
+const oracledb = __webpack_require__(8);
+const typeorm_1 = __webpack_require__(25);
+const oracle_compat_1 = __webpack_require__(22);
+let DatabaseInfoService = class DatabaseInfoService {
+    constructor(dataSource) {
+        this.dataSource = dataSource;
+        this.logger = new common_1.Logger('Oracle');
+    }
+    async onApplicationBootstrap() {
+        const runner = this.dataSource.createQueryRunner();
+        try {
+            const connection = (await runner.connect());
+            const driver = oracledb.thin
+                ? 'thin'
+                : `thick (client ${oracledb.oracleClientVersionString})`;
+            this.logger.log(`Driver: ${driver}`);
+            this.logger.log(`Server: ${connection.oracleServerVersionString}`);
+            const target = (0, oracle_compat_1.oracleTarget)();
+            if (target) {
+                if (connection.oracleServerVersion < target.minServerVersion) {
+                    throw new Error(`Database ${connection.oracleServerVersionString} is older than ORACLE_TARGET_VERSION=${target.version}.`);
+                }
+                this.logger.log(`Compatibility target ${target.version}: sessions use OPTIMIZER_FEATURES_ENABLE=${target.optimizerFeatures}`);
+            }
+        }
+        finally {
+            await runner.release();
+        }
+    }
+};
+exports.DatabaseInfoService = DatabaseInfoService;
+exports.DatabaseInfoService = DatabaseInfoService = __decorate([
+    (0, common_1.Injectable)(),
+    __metadata("design:paramtypes", [typeof (_a = typeof typeorm_1.DataSource !== "undefined" && typeorm_1.DataSource) === "function" ? _a : Object])
+], DatabaseInfoService);
+
+
+/***/ }),
+/* 34 */
+/***/ (function(__unused_webpack_module, exports, __webpack_require__) {
+
+"use strict";
+
+var __decorate = (this && this.__decorate) || function (decorators, target, key, desc) {
+    var c = arguments.length, r = c < 3 ? target : desc === null ? desc = Object.getOwnPropertyDescriptor(target, key) : desc, d;
+    if (typeof Reflect === "object" && typeof Reflect.decorate === "function") r = Reflect.decorate(decorators, target, key, desc);
+    else for (var i = decorators.length - 1; i >= 0; i--) if (d = decorators[i]) r = (c < 3 ? d(r) : c > 3 ? d(target, key, r) : d(target, key)) || r;
+    return c > 3 && r && Object.defineProperty(target, key, r), r;
+};
+var __metadata = (this && this.__metadata) || function (k, v) {
+    if (typeof Reflect === "object" && typeof Reflect.metadata === "function") return Reflect.metadata(k, v);
+};
+var _a;
+Object.defineProperty(exports, "__esModule", ({ value: true }));
+exports.TransactionService = void 0;
+const common_1 = __webpack_require__(9);
+const typeorm_1 = __webpack_require__(25);
+let TransactionService = class TransactionService {
+    constructor(dataSource) {
+        this.dataSource = dataSource;
+    }
+    run(work, isolation = 'READ COMMITTED') {
+        return this.dataSource.transaction(isolation, work);
+    }
+};
+exports.TransactionService = TransactionService;
+exports.TransactionService = TransactionService = __decorate([
+    (0, common_1.Injectable)(),
+    __metadata("design:paramtypes", [typeof (_a = typeof typeorm_1.DataSource !== "undefined" && typeorm_1.DataSource) === "function" ? _a : Object])
+], TransactionService);
+
+
+/***/ }),
+/* 35 */
 /***/ (function(__unused_webpack_module, exports, __webpack_require__) {
 
 "use strict";
@@ -1049,18 +1247,18 @@ var __decorate = (this && this.__decorate) || function (decorators, target, key,
 };
 Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.AuthModule = void 0;
-const common_1 = __webpack_require__(6);
-const config_1 = __webpack_require__(10);
-const jwt_1 = __webpack_require__(29);
-const passport_1 = __webpack_require__(30);
-const typeorm_1 = __webpack_require__(11);
-const users_module_1 = __webpack_require__(31);
-const auth_controller_1 = __webpack_require__(38);
-const auth_service_1 = __webpack_require__(39);
-const refresh_token_entity_1 = __webpack_require__(27);
-const jwt_auth_guard_1 = __webpack_require__(46);
-const jwt_strategy_1 = __webpack_require__(47);
-const token_utils_1 = __webpack_require__(40);
+const common_1 = __webpack_require__(9);
+const config_1 = __webpack_require__(13);
+const jwt_1 = __webpack_require__(36);
+const passport_1 = __webpack_require__(37);
+const typeorm_1 = __webpack_require__(14);
+const users_module_1 = __webpack_require__(38);
+const auth_controller_1 = __webpack_require__(45);
+const auth_service_1 = __webpack_require__(46);
+const refresh_token_entity_1 = __webpack_require__(31);
+const jwt_auth_guard_1 = __webpack_require__(53);
+const jwt_strategy_1 = __webpack_require__(54);
+const token_utils_1 = __webpack_require__(47);
 let AuthModule = class AuthModule {
 };
 exports.AuthModule = AuthModule;
@@ -1090,21 +1288,21 @@ exports.AuthModule = AuthModule = __decorate([
 
 
 /***/ }),
-/* 29 */
+/* 36 */
 /***/ ((module) => {
 
 "use strict";
 module.exports = require("@nestjs/jwt");
 
 /***/ }),
-/* 30 */
+/* 37 */
 /***/ ((module) => {
 
 "use strict";
 module.exports = require("@nestjs/passport");
 
 /***/ }),
-/* 31 */
+/* 38 */
 /***/ (function(__unused_webpack_module, exports, __webpack_require__) {
 
 "use strict";
@@ -1117,11 +1315,11 @@ var __decorate = (this && this.__decorate) || function (decorators, target, key,
 };
 Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.UsersModule = void 0;
-const common_1 = __webpack_require__(6);
-const typeorm_1 = __webpack_require__(11);
-const users_service_1 = __webpack_require__(32);
-const users_controller_1 = __webpack_require__(34);
-const user_entity_1 = __webpack_require__(19);
+const common_1 = __webpack_require__(9);
+const typeorm_1 = __webpack_require__(14);
+const users_service_1 = __webpack_require__(39);
+const users_controller_1 = __webpack_require__(41);
+const user_entity_1 = __webpack_require__(23);
 let UsersModule = class UsersModule {
 };
 exports.UsersModule = UsersModule;
@@ -1136,7 +1334,7 @@ exports.UsersModule = UsersModule = __decorate([
 
 
 /***/ }),
-/* 32 */
+/* 39 */
 /***/ (function(__unused_webpack_module, exports, __webpack_require__) {
 
 "use strict";
@@ -1156,11 +1354,11 @@ var __param = (this && this.__param) || function (paramIndex, decorator) {
 var _a;
 Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.UsersService = void 0;
-const common_1 = __webpack_require__(6);
-const typeorm_1 = __webpack_require__(11);
-const typeorm_2 = __webpack_require__(21);
-const bcrypt = __webpack_require__(33);
-const user_entity_1 = __webpack_require__(19);
+const common_1 = __webpack_require__(9);
+const typeorm_1 = __webpack_require__(14);
+const typeorm_2 = __webpack_require__(25);
+const bcrypt = __webpack_require__(40);
+const user_entity_1 = __webpack_require__(23);
 const BCRYPT_ROUNDS = 10;
 let UsersService = class UsersService {
     constructor(repo) {
@@ -1210,14 +1408,14 @@ exports.UsersService = UsersService = __decorate([
 
 
 /***/ }),
-/* 33 */
+/* 40 */
 /***/ ((module) => {
 
 "use strict";
 module.exports = require("bcrypt");
 
 /***/ }),
-/* 34 */
+/* 41 */
 /***/ (function(__unused_webpack_module, exports, __webpack_require__) {
 
 "use strict";
@@ -1237,12 +1435,12 @@ var __param = (this && this.__param) || function (paramIndex, decorator) {
 var _a, _b, _c, _d, _e, _f, _g, _h;
 Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.UsersController = void 0;
-const common_1 = __webpack_require__(6);
-const swagger_1 = __webpack_require__(8);
-const users_service_1 = __webpack_require__(32);
-const create_user_dto_1 = __webpack_require__(35);
-const update_user_dto_1 = __webpack_require__(37);
-const user_entity_1 = __webpack_require__(19);
+const common_1 = __webpack_require__(9);
+const swagger_1 = __webpack_require__(11);
+const users_service_1 = __webpack_require__(39);
+const create_user_dto_1 = __webpack_require__(42);
+const update_user_dto_1 = __webpack_require__(44);
+const user_entity_1 = __webpack_require__(23);
 let UsersController = class UsersController {
     constructor(usersService) {
         this.usersService = usersService;
@@ -1322,7 +1520,7 @@ exports.UsersController = UsersController = __decorate([
 
 
 /***/ }),
-/* 35 */
+/* 42 */
 /***/ (function(__unused_webpack_module, exports, __webpack_require__) {
 
 "use strict";
@@ -1338,8 +1536,8 @@ var __metadata = (this && this.__metadata) || function (k, v) {
 };
 Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.CreateUserDto = void 0;
-const swagger_1 = __webpack_require__(8);
-const class_validator_1 = __webpack_require__(36);
+const swagger_1 = __webpack_require__(11);
+const class_validator_1 = __webpack_require__(43);
 class CreateUserDto {
     constructor() {
         this.userstatus = 'ACTIVE';
@@ -1383,29 +1581,29 @@ __decorate([
 
 
 /***/ }),
-/* 36 */
+/* 43 */
 /***/ ((module) => {
 
 "use strict";
 module.exports = require("class-validator");
 
 /***/ }),
-/* 37 */
+/* 44 */
 /***/ ((__unused_webpack_module, exports, __webpack_require__) => {
 
 "use strict";
 
 Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.UpdateUserDto = void 0;
-const swagger_1 = __webpack_require__(8);
-const create_user_dto_1 = __webpack_require__(35);
+const swagger_1 = __webpack_require__(11);
+const create_user_dto_1 = __webpack_require__(42);
 class UpdateUserDto extends (0, swagger_1.PartialType)(create_user_dto_1.CreateUserDto) {
 }
 exports.UpdateUserDto = UpdateUserDto;
 
 
 /***/ }),
-/* 38 */
+/* 45 */
 /***/ (function(__unused_webpack_module, exports, __webpack_require__) {
 
 "use strict";
@@ -1425,14 +1623,14 @@ var __param = (this && this.__param) || function (paramIndex, decorator) {
 var _a, _b, _c, _d, _e, _f, _g;
 Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.AuthController = void 0;
-const common_1 = __webpack_require__(6);
-const swagger_1 = __webpack_require__(8);
-const auth_service_1 = __webpack_require__(39);
-const public_decorator_1 = __webpack_require__(14);
-const login_dto_1 = __webpack_require__(42);
-const refresh_body_dto_1 = __webpack_require__(43);
-const logout_body_dto_1 = __webpack_require__(44);
-const tokens_response_dto_1 = __webpack_require__(45);
+const common_1 = __webpack_require__(9);
+const swagger_1 = __webpack_require__(11);
+const auth_service_1 = __webpack_require__(46);
+const public_decorator_1 = __webpack_require__(17);
+const login_dto_1 = __webpack_require__(49);
+const refresh_body_dto_1 = __webpack_require__(50);
+const logout_body_dto_1 = __webpack_require__(51);
+const tokens_response_dto_1 = __webpack_require__(52);
 let AuthController = class AuthController {
     constructor(auth) {
         this.auth = auth;
@@ -1504,7 +1702,7 @@ exports.AuthController = AuthController = __decorate([
 
 
 /***/ }),
-/* 39 */
+/* 46 */
 /***/ (function(__unused_webpack_module, exports, __webpack_require__) {
 
 "use strict";
@@ -1521,24 +1719,26 @@ var __metadata = (this && this.__metadata) || function (k, v) {
 var __param = (this && this.__param) || function (paramIndex, decorator) {
     return function (target, key) { decorator(target, key, paramIndex); }
 };
-var _a, _b, _c, _d;
+var _a, _b, _c, _d, _e;
 Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.AuthService = void 0;
-const common_1 = __webpack_require__(6);
-const config_1 = __webpack_require__(10);
-const jwt_1 = __webpack_require__(29);
-const typeorm_1 = __webpack_require__(11);
-const typeorm_2 = __webpack_require__(21);
-const bcrypt = __webpack_require__(33);
-const users_service_1 = __webpack_require__(32);
-const refresh_token_entity_1 = __webpack_require__(27);
-const token_utils_1 = __webpack_require__(40);
+const common_1 = __webpack_require__(9);
+const config_1 = __webpack_require__(13);
+const jwt_1 = __webpack_require__(36);
+const typeorm_1 = __webpack_require__(14);
+const typeorm_2 = __webpack_require__(25);
+const bcrypt = __webpack_require__(40);
+const transaction_service_1 = __webpack_require__(34);
+const users_service_1 = __webpack_require__(39);
+const refresh_token_entity_1 = __webpack_require__(31);
+const token_utils_1 = __webpack_require__(47);
 let AuthService = class AuthService {
-    constructor(usersService, jwtService, config, refreshRepo) {
+    constructor(usersService, jwtService, config, refreshRepo, tx) {
         this.usersService = usersService;
         this.jwtService = jwtService;
         this.config = config;
         this.refreshRepo = refreshRepo;
+        this.tx = tx;
     }
     accessExpiresSeconds() {
         const spec = this.config.get('JWT_ACCESS_EXPIRES_IN') ?? '15m';
@@ -1608,7 +1808,6 @@ let AuthService = class AuthService {
             await this.refreshRepo.remove(row);
             throw new common_1.UnauthorizedException('Invalid credentials');
         }
-        await this.refreshRepo.remove(row);
         const roles = (user.userRoles ?? [])
             .filter((ur) => ur.role?.status === 'ACTIVE')
             .map((ur) => ur.role.code);
@@ -1621,11 +1820,17 @@ let AuthService = class AuthService {
         const rawRefresh = (0, token_utils_1.generateOpaqueRefreshToken)();
         const newHash = (0, token_utils_1.hashRefreshToken)(rawRefresh);
         const expiresAt = this.refreshExpiresAt();
-        await this.refreshRepo.save(this.refreshRepo.create({
-            userId: user.id,
-            tokenHash: newHash,
-            expiresAt,
-        }));
+        await this.tx.run(async (manager) => {
+            const result = await manager.delete(refresh_token_entity_1.RefreshToken, { id: row.id });
+            if (!result.affected) {
+                throw new common_1.UnauthorizedException('Invalid or expired refresh token');
+            }
+            await manager.save(manager.create(refresh_token_entity_1.RefreshToken, {
+                userId: user.id,
+                tokenHash: newHash,
+                expiresAt,
+            }));
+        });
         return {
             accessToken,
             refreshToken: rawRefresh,
@@ -1651,12 +1856,12 @@ exports.AuthService = AuthService;
 exports.AuthService = AuthService = __decorate([
     (0, common_1.Injectable)(),
     __param(3, (0, typeorm_1.InjectRepository)(refresh_token_entity_1.RefreshToken)),
-    __metadata("design:paramtypes", [typeof (_a = typeof users_service_1.UsersService !== "undefined" && users_service_1.UsersService) === "function" ? _a : Object, typeof (_b = typeof jwt_1.JwtService !== "undefined" && jwt_1.JwtService) === "function" ? _b : Object, typeof (_c = typeof config_1.ConfigService !== "undefined" && config_1.ConfigService) === "function" ? _c : Object, typeof (_d = typeof typeorm_2.Repository !== "undefined" && typeorm_2.Repository) === "function" ? _d : Object])
+    __metadata("design:paramtypes", [typeof (_a = typeof users_service_1.UsersService !== "undefined" && users_service_1.UsersService) === "function" ? _a : Object, typeof (_b = typeof jwt_1.JwtService !== "undefined" && jwt_1.JwtService) === "function" ? _b : Object, typeof (_c = typeof config_1.ConfigService !== "undefined" && config_1.ConfigService) === "function" ? _c : Object, typeof (_d = typeof typeorm_2.Repository !== "undefined" && typeorm_2.Repository) === "function" ? _d : Object, typeof (_e = typeof transaction_service_1.TransactionService !== "undefined" && transaction_service_1.TransactionService) === "function" ? _e : Object])
 ], AuthService);
 
 
 /***/ }),
-/* 40 */
+/* 47 */
 /***/ ((__unused_webpack_module, exports, __webpack_require__) => {
 
 "use strict";
@@ -1666,7 +1871,7 @@ exports.generateOpaqueRefreshToken = generateOpaqueRefreshToken;
 exports.hashRefreshToken = hashRefreshToken;
 exports.timingSafeEqualHex = timingSafeEqualHex;
 exports.parseDurationToMs = parseDurationToMs;
-const crypto_1 = __webpack_require__(41);
+const crypto_1 = __webpack_require__(48);
 function generateOpaqueRefreshToken() {
     return (0, crypto_1.randomBytes)(48).toString('base64url');
 }
@@ -1706,14 +1911,14 @@ function parseDurationToMs(spec) {
 
 
 /***/ }),
-/* 41 */
+/* 48 */
 /***/ ((module) => {
 
 "use strict";
 module.exports = require("crypto");
 
 /***/ }),
-/* 42 */
+/* 49 */
 /***/ (function(__unused_webpack_module, exports, __webpack_require__) {
 
 "use strict";
@@ -1729,8 +1934,8 @@ var __metadata = (this && this.__metadata) || function (k, v) {
 };
 Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.LoginDto = void 0;
-const swagger_1 = __webpack_require__(8);
-const class_validator_1 = __webpack_require__(36);
+const swagger_1 = __webpack_require__(11);
+const class_validator_1 = __webpack_require__(43);
 class LoginDto {
 }
 exports.LoginDto = LoginDto;
@@ -1751,7 +1956,7 @@ __decorate([
 
 
 /***/ }),
-/* 43 */
+/* 50 */
 /***/ (function(__unused_webpack_module, exports, __webpack_require__) {
 
 "use strict";
@@ -1767,8 +1972,8 @@ var __metadata = (this && this.__metadata) || function (k, v) {
 };
 Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.RefreshBodyDto = void 0;
-const swagger_1 = __webpack_require__(8);
-const class_validator_1 = __webpack_require__(36);
+const swagger_1 = __webpack_require__(11);
+const class_validator_1 = __webpack_require__(43);
 class RefreshBodyDto {
 }
 exports.RefreshBodyDto = RefreshBodyDto;
@@ -1784,7 +1989,7 @@ __decorate([
 
 
 /***/ }),
-/* 44 */
+/* 51 */
 /***/ (function(__unused_webpack_module, exports, __webpack_require__) {
 
 "use strict";
@@ -1800,8 +2005,8 @@ var __metadata = (this && this.__metadata) || function (k, v) {
 };
 Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.LogoutBodyDto = void 0;
-const swagger_1 = __webpack_require__(8);
-const class_validator_1 = __webpack_require__(36);
+const swagger_1 = __webpack_require__(11);
+const class_validator_1 = __webpack_require__(43);
 class LogoutBodyDto {
 }
 exports.LogoutBodyDto = LogoutBodyDto;
@@ -1816,7 +2021,7 @@ __decorate([
 
 
 /***/ }),
-/* 45 */
+/* 52 */
 /***/ (function(__unused_webpack_module, exports, __webpack_require__) {
 
 "use strict";
@@ -1832,7 +2037,7 @@ var __metadata = (this && this.__metadata) || function (k, v) {
 };
 Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.TokensResponseDto = void 0;
-const swagger_1 = __webpack_require__(8);
+const swagger_1 = __webpack_require__(11);
 class TokensResponseDto {
 }
 exports.TokensResponseDto = TokensResponseDto;
@@ -1857,7 +2062,7 @@ __decorate([
 
 
 /***/ }),
-/* 46 */
+/* 53 */
 /***/ (function(__unused_webpack_module, exports, __webpack_require__) {
 
 "use strict";
@@ -1874,10 +2079,10 @@ var __metadata = (this && this.__metadata) || function (k, v) {
 var _a;
 Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.JwtAuthGuard = void 0;
-const common_1 = __webpack_require__(6);
-const core_1 = __webpack_require__(7);
-const passport_1 = __webpack_require__(30);
-const constants_1 = __webpack_require__(15);
+const common_1 = __webpack_require__(9);
+const core_1 = __webpack_require__(10);
+const passport_1 = __webpack_require__(37);
+const constants_1 = __webpack_require__(18);
 let JwtAuthGuard = class JwtAuthGuard extends (0, passport_1.AuthGuard)('jwt') {
     constructor(reflector) {
         super();
@@ -1902,7 +2107,7 @@ exports.JwtAuthGuard = JwtAuthGuard = __decorate([
 
 
 /***/ }),
-/* 47 */
+/* 54 */
 /***/ (function(__unused_webpack_module, exports, __webpack_require__) {
 
 "use strict";
@@ -1919,10 +2124,10 @@ var __metadata = (this && this.__metadata) || function (k, v) {
 var _a;
 Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.JwtStrategy = void 0;
-const common_1 = __webpack_require__(6);
-const config_1 = __webpack_require__(10);
-const passport_1 = __webpack_require__(30);
-const passport_jwt_1 = __webpack_require__(48);
+const common_1 = __webpack_require__(9);
+const config_1 = __webpack_require__(13);
+const passport_1 = __webpack_require__(37);
+const passport_jwt_1 = __webpack_require__(55);
 let JwtStrategy = class JwtStrategy extends (0, passport_1.PassportStrategy)(passport_jwt_1.Strategy, 'jwt') {
     constructor(config) {
         super({
@@ -1947,14 +2152,14 @@ exports.JwtStrategy = JwtStrategy = __decorate([
 
 
 /***/ }),
-/* 48 */
+/* 55 */
 /***/ ((module) => {
 
 "use strict";
 module.exports = require("passport-jwt");
 
 /***/ }),
-/* 49 */
+/* 56 */
 /***/ (function(__unused_webpack_module, exports, __webpack_require__) {
 
 "use strict";
@@ -1967,12 +2172,12 @@ var __decorate = (this && this.__decorate) || function (decorators, target, key,
 };
 Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.RolesModule = void 0;
-const common_1 = __webpack_require__(6);
-const typeorm_1 = __webpack_require__(11);
-const roles_service_1 = __webpack_require__(50);
-const roles_controller_1 = __webpack_require__(51);
-const role_entity_1 = __webpack_require__(23);
-const user_role_entity_1 = __webpack_require__(22);
+const common_1 = __webpack_require__(9);
+const typeorm_1 = __webpack_require__(14);
+const roles_service_1 = __webpack_require__(57);
+const roles_controller_1 = __webpack_require__(58);
+const role_entity_1 = __webpack_require__(27);
+const user_role_entity_1 = __webpack_require__(26);
 let RolesModule = class RolesModule {
 };
 exports.RolesModule = RolesModule;
@@ -1987,7 +2192,7 @@ exports.RolesModule = RolesModule = __decorate([
 
 
 /***/ }),
-/* 50 */
+/* 57 */
 /***/ (function(__unused_webpack_module, exports, __webpack_require__) {
 
 "use strict";
@@ -2007,11 +2212,11 @@ var __param = (this && this.__param) || function (paramIndex, decorator) {
 var _a, _b;
 Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.RolesService = void 0;
-const common_1 = __webpack_require__(6);
-const typeorm_1 = __webpack_require__(11);
-const typeorm_2 = __webpack_require__(21);
-const role_entity_1 = __webpack_require__(23);
-const user_role_entity_1 = __webpack_require__(22);
+const common_1 = __webpack_require__(9);
+const typeorm_1 = __webpack_require__(14);
+const typeorm_2 = __webpack_require__(25);
+const role_entity_1 = __webpack_require__(27);
+const user_role_entity_1 = __webpack_require__(26);
 let RolesService = class RolesService {
     constructor(roleRepo, userRoleRepo) {
         this.roleRepo = roleRepo;
@@ -2066,7 +2271,7 @@ exports.RolesService = RolesService = __decorate([
 
 
 /***/ }),
-/* 51 */
+/* 58 */
 /***/ (function(__unused_webpack_module, exports, __webpack_require__) {
 
 "use strict";
@@ -2086,14 +2291,14 @@ var __param = (this && this.__param) || function (paramIndex, decorator) {
 var _a, _b, _c, _d, _e, _f, _g, _h, _j, _k, _l, _m;
 Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.RolesController = void 0;
-const common_1 = __webpack_require__(6);
-const swagger_1 = __webpack_require__(8);
-const roles_service_1 = __webpack_require__(50);
-const create_role_dto_1 = __webpack_require__(52);
-const update_role_dto_1 = __webpack_require__(53);
-const assign_role_dto_1 = __webpack_require__(54);
-const role_entity_1 = __webpack_require__(23);
-const user_role_entity_1 = __webpack_require__(22);
+const common_1 = __webpack_require__(9);
+const swagger_1 = __webpack_require__(11);
+const roles_service_1 = __webpack_require__(57);
+const create_role_dto_1 = __webpack_require__(59);
+const update_role_dto_1 = __webpack_require__(60);
+const assign_role_dto_1 = __webpack_require__(61);
+const role_entity_1 = __webpack_require__(27);
+const user_role_entity_1 = __webpack_require__(26);
 let RolesController = class RolesController {
     constructor(rolesService) {
         this.rolesService = rolesService;
@@ -2213,7 +2418,7 @@ exports.RolesController = RolesController = __decorate([
 
 
 /***/ }),
-/* 52 */
+/* 59 */
 /***/ (function(__unused_webpack_module, exports, __webpack_require__) {
 
 "use strict";
@@ -2229,8 +2434,8 @@ var __metadata = (this && this.__metadata) || function (k, v) {
 };
 Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.CreateRoleDto = void 0;
-const swagger_1 = __webpack_require__(8);
-const class_validator_1 = __webpack_require__(36);
+const swagger_1 = __webpack_require__(11);
+const class_validator_1 = __webpack_require__(43);
 class CreateRoleDto {
     constructor() {
         this.status = 'ACTIVE';
@@ -2260,22 +2465,22 @@ __decorate([
 
 
 /***/ }),
-/* 53 */
+/* 60 */
 /***/ ((__unused_webpack_module, exports, __webpack_require__) => {
 
 "use strict";
 
 Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.UpdateRoleDto = void 0;
-const swagger_1 = __webpack_require__(8);
-const create_role_dto_1 = __webpack_require__(52);
+const swagger_1 = __webpack_require__(11);
+const create_role_dto_1 = __webpack_require__(59);
 class UpdateRoleDto extends (0, swagger_1.PartialType)(create_role_dto_1.CreateRoleDto) {
 }
 exports.UpdateRoleDto = UpdateRoleDto;
 
 
 /***/ }),
-/* 54 */
+/* 61 */
 /***/ (function(__unused_webpack_module, exports, __webpack_require__) {
 
 "use strict";
@@ -2291,8 +2496,8 @@ var __metadata = (this && this.__metadata) || function (k, v) {
 };
 Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.AssignRoleDto = void 0;
-const swagger_1 = __webpack_require__(8);
-const class_validator_1 = __webpack_require__(36);
+const swagger_1 = __webpack_require__(11);
+const class_validator_1 = __webpack_require__(43);
 class AssignRoleDto {
 }
 exports.AssignRoleDto = AssignRoleDto;
@@ -2305,7 +2510,7 @@ __decorate([
 
 
 /***/ }),
-/* 55 */
+/* 62 */
 /***/ (function(__unused_webpack_module, exports, __webpack_require__) {
 
 "use strict";
@@ -2318,11 +2523,11 @@ var __decorate = (this && this.__decorate) || function (decorators, target, key,
 };
 Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.ModuleCategoriesModule = void 0;
-const common_1 = __webpack_require__(6);
-const typeorm_1 = __webpack_require__(11);
-const module_categories_service_1 = __webpack_require__(56);
-const module_categories_controller_1 = __webpack_require__(57);
-const module_category_entity_1 = __webpack_require__(26);
+const common_1 = __webpack_require__(9);
+const typeorm_1 = __webpack_require__(14);
+const module_categories_service_1 = __webpack_require__(63);
+const module_categories_controller_1 = __webpack_require__(64);
+const module_category_entity_1 = __webpack_require__(30);
 let ModuleCategoriesModule = class ModuleCategoriesModule {
 };
 exports.ModuleCategoriesModule = ModuleCategoriesModule;
@@ -2337,7 +2542,7 @@ exports.ModuleCategoriesModule = ModuleCategoriesModule = __decorate([
 
 
 /***/ }),
-/* 56 */
+/* 63 */
 /***/ (function(__unused_webpack_module, exports, __webpack_require__) {
 
 "use strict";
@@ -2357,10 +2562,10 @@ var __param = (this && this.__param) || function (paramIndex, decorator) {
 var _a;
 Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.ModuleCategoriesService = void 0;
-const common_1 = __webpack_require__(6);
-const typeorm_1 = __webpack_require__(11);
-const typeorm_2 = __webpack_require__(21);
-const module_category_entity_1 = __webpack_require__(26);
+const common_1 = __webpack_require__(9);
+const typeorm_1 = __webpack_require__(14);
+const typeorm_2 = __webpack_require__(25);
+const module_category_entity_1 = __webpack_require__(30);
 let ModuleCategoriesService = class ModuleCategoriesService {
     constructor(repo) {
         this.repo = repo;
@@ -2394,7 +2599,7 @@ exports.ModuleCategoriesService = ModuleCategoriesService = __decorate([
 
 
 /***/ }),
-/* 57 */
+/* 64 */
 /***/ (function(__unused_webpack_module, exports, __webpack_require__) {
 
 "use strict";
@@ -2414,12 +2619,12 @@ var __param = (this && this.__param) || function (paramIndex, decorator) {
 var _a, _b, _c, _d, _e, _f, _g, _h;
 Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.ModuleCategoriesController = void 0;
-const common_1 = __webpack_require__(6);
-const swagger_1 = __webpack_require__(8);
-const module_categories_service_1 = __webpack_require__(56);
-const create_module_category_dto_1 = __webpack_require__(58);
-const update_module_category_dto_1 = __webpack_require__(59);
-const module_category_entity_1 = __webpack_require__(26);
+const common_1 = __webpack_require__(9);
+const swagger_1 = __webpack_require__(11);
+const module_categories_service_1 = __webpack_require__(63);
+const create_module_category_dto_1 = __webpack_require__(65);
+const update_module_category_dto_1 = __webpack_require__(66);
+const module_category_entity_1 = __webpack_require__(30);
 let ModuleCategoriesController = class ModuleCategoriesController {
     constructor(service) {
         this.service = service;
@@ -2499,7 +2704,7 @@ exports.ModuleCategoriesController = ModuleCategoriesController = __decorate([
 
 
 /***/ }),
-/* 58 */
+/* 65 */
 /***/ (function(__unused_webpack_module, exports, __webpack_require__) {
 
 "use strict";
@@ -2515,8 +2720,8 @@ var __metadata = (this && this.__metadata) || function (k, v) {
 };
 Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.CreateModuleCategoryDto = void 0;
-const swagger_1 = __webpack_require__(8);
-const class_validator_1 = __webpack_require__(36);
+const swagger_1 = __webpack_require__(11);
+const class_validator_1 = __webpack_require__(43);
 class CreateModuleCategoryDto {
     constructor() {
         this.status = 'ACTIVE';
@@ -2552,22 +2757,22 @@ __decorate([
 
 
 /***/ }),
-/* 59 */
+/* 66 */
 /***/ ((__unused_webpack_module, exports, __webpack_require__) => {
 
 "use strict";
 
 Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.UpdateModuleCategoryDto = void 0;
-const swagger_1 = __webpack_require__(8);
-const create_module_category_dto_1 = __webpack_require__(58);
+const swagger_1 = __webpack_require__(11);
+const create_module_category_dto_1 = __webpack_require__(65);
 class UpdateModuleCategoryDto extends (0, swagger_1.PartialType)(create_module_category_dto_1.CreateModuleCategoryDto) {
 }
 exports.UpdateModuleCategoryDto = UpdateModuleCategoryDto;
 
 
 /***/ }),
-/* 60 */
+/* 67 */
 /***/ (function(__unused_webpack_module, exports, __webpack_require__) {
 
 "use strict";
@@ -2580,12 +2785,12 @@ var __decorate = (this && this.__decorate) || function (decorators, target, key,
 };
 Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.SysModulesModule = void 0;
-const common_1 = __webpack_require__(6);
-const typeorm_1 = __webpack_require__(11);
-const sys_modules_service_1 = __webpack_require__(61);
-const sys_modules_controller_1 = __webpack_require__(62);
-const sys_module_entity_1 = __webpack_require__(25);
-const role_module_entity_1 = __webpack_require__(24);
+const common_1 = __webpack_require__(9);
+const typeorm_1 = __webpack_require__(14);
+const sys_modules_service_1 = __webpack_require__(68);
+const sys_modules_controller_1 = __webpack_require__(69);
+const sys_module_entity_1 = __webpack_require__(29);
+const role_module_entity_1 = __webpack_require__(28);
 let SysModulesModule = class SysModulesModule {
 };
 exports.SysModulesModule = SysModulesModule;
@@ -2600,7 +2805,7 @@ exports.SysModulesModule = SysModulesModule = __decorate([
 
 
 /***/ }),
-/* 61 */
+/* 68 */
 /***/ (function(__unused_webpack_module, exports, __webpack_require__) {
 
 "use strict";
@@ -2620,11 +2825,11 @@ var __param = (this && this.__param) || function (paramIndex, decorator) {
 var _a, _b;
 Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.SysModulesService = void 0;
-const common_1 = __webpack_require__(6);
-const typeorm_1 = __webpack_require__(11);
-const typeorm_2 = __webpack_require__(21);
-const sys_module_entity_1 = __webpack_require__(25);
-const role_module_entity_1 = __webpack_require__(24);
+const common_1 = __webpack_require__(9);
+const typeorm_1 = __webpack_require__(14);
+const typeorm_2 = __webpack_require__(25);
+const sys_module_entity_1 = __webpack_require__(29);
+const role_module_entity_1 = __webpack_require__(28);
 let SysModulesService = class SysModulesService {
     constructor(moduleRepo, roleModuleRepo) {
         this.moduleRepo = moduleRepo;
@@ -2684,7 +2889,7 @@ exports.SysModulesService = SysModulesService = __decorate([
 
 
 /***/ }),
-/* 62 */
+/* 69 */
 /***/ (function(__unused_webpack_module, exports, __webpack_require__) {
 
 "use strict";
@@ -2704,14 +2909,14 @@ var __param = (this && this.__param) || function (paramIndex, decorator) {
 var _a, _b, _c, _d, _e, _f, _g, _h, _j, _k, _l, _m;
 Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.SysModulesController = void 0;
-const common_1 = __webpack_require__(6);
-const swagger_1 = __webpack_require__(8);
-const sys_modules_service_1 = __webpack_require__(61);
-const create_sys_module_dto_1 = __webpack_require__(63);
-const update_sys_module_dto_1 = __webpack_require__(64);
-const assign_module_dto_1 = __webpack_require__(65);
-const sys_module_entity_1 = __webpack_require__(25);
-const role_module_entity_1 = __webpack_require__(24);
+const common_1 = __webpack_require__(9);
+const swagger_1 = __webpack_require__(11);
+const sys_modules_service_1 = __webpack_require__(68);
+const create_sys_module_dto_1 = __webpack_require__(70);
+const update_sys_module_dto_1 = __webpack_require__(71);
+const assign_module_dto_1 = __webpack_require__(72);
+const sys_module_entity_1 = __webpack_require__(29);
+const role_module_entity_1 = __webpack_require__(28);
 let SysModulesController = class SysModulesController {
     constructor(service) {
         this.service = service;
@@ -2831,7 +3036,7 @@ exports.SysModulesController = SysModulesController = __decorate([
 
 
 /***/ }),
-/* 63 */
+/* 70 */
 /***/ (function(__unused_webpack_module, exports, __webpack_require__) {
 
 "use strict";
@@ -2847,8 +3052,8 @@ var __metadata = (this && this.__metadata) || function (k, v) {
 };
 Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.CreateSysModuleDto = void 0;
-const swagger_1 = __webpack_require__(8);
-const class_validator_1 = __webpack_require__(36);
+const swagger_1 = __webpack_require__(11);
+const class_validator_1 = __webpack_require__(43);
 class CreateSysModuleDto {
     constructor() {
         this.status = 'ACTIVE';
@@ -2891,22 +3096,22 @@ __decorate([
 
 
 /***/ }),
-/* 64 */
+/* 71 */
 /***/ ((__unused_webpack_module, exports, __webpack_require__) => {
 
 "use strict";
 
 Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.UpdateSysModuleDto = void 0;
-const swagger_1 = __webpack_require__(8);
-const create_sys_module_dto_1 = __webpack_require__(63);
+const swagger_1 = __webpack_require__(11);
+const create_sys_module_dto_1 = __webpack_require__(70);
 class UpdateSysModuleDto extends (0, swagger_1.PartialType)(create_sys_module_dto_1.CreateSysModuleDto) {
 }
 exports.UpdateSysModuleDto = UpdateSysModuleDto;
 
 
 /***/ }),
-/* 65 */
+/* 72 */
 /***/ (function(__unused_webpack_module, exports, __webpack_require__) {
 
 "use strict";
@@ -2922,8 +3127,8 @@ var __metadata = (this && this.__metadata) || function (k, v) {
 };
 Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.AssignModuleDto = void 0;
-const swagger_1 = __webpack_require__(8);
-const class_validator_1 = __webpack_require__(36);
+const swagger_1 = __webpack_require__(11);
+const class_validator_1 = __webpack_require__(43);
 class AssignModuleDto {
 }
 exports.AssignModuleDto = AssignModuleDto;
@@ -3008,7 +3213,7 @@ __decorate([
 /******/ 	
 /******/ 	/* webpack/runtime/getFullHash */
 /******/ 	(() => {
-/******/ 		__webpack_require__.h = () => ("d1ee762c9cb605a61375")
+/******/ 		__webpack_require__.h = () => ("7481964e72a5014ec441")
 /******/ 	})();
 /******/ 	
 /******/ 	/* webpack/runtime/hasOwnProperty shorthand */

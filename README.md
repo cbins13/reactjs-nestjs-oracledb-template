@@ -12,25 +12,43 @@ A Next.js App Router frontend and NestJS 11 API running directly on your host, c
 
 Copy `.env.example` to `.env` in the project root if you do not already have one. Set `DATABASE_HOST`, `DATABASE_PORT`, `DATABASE_SERVICE`, `DATABASE_USER`, and `DATABASE_PASSWORD` for your Oracle instance.
 
-The backend reads `backend/.env` first, then the root `.env`. Existing process environment variables take priority. Migration and seeding commands use the same file precedence and must run from `backend/`.
+The backend reads `backend/.env` first, then the root `.env`. Existing process environment variables take priority. Database setup, migration, and seeding commands use the same file precedence and must run from `backend/`.
 
-`ORACLE_DRIVER_MODE=thin` requires no client libraries. For thick mode, set `ORACLE_DRIVER_MODE=thick` and export `ORACLE_CLIENT_LIB_DIR` in the shell before starting the backend. It must point to the directory containing the Oracle Client libraries, not to an individual DLL. The backend initializes the driver before Nest loads its configuration, so thick-mode variables must be present in the process environment at startup.
+`ORACLE_DRIVER_MODE=thin` requires no client libraries. After configuring your Oracle Client, set `ORACLE_DRIVER_MODE=thick` and `ORACLE_CLIENT_LIB_DIR` in `.env`. Use the directory containing the 64-bit Oracle Client libraries, such as an Oracle home’s `bin` folder. Optionally set `ORACLE_CLIENT_CONFIG_DIR` to a directory holding `tnsnames.ora` or `sqlnet.ora`.
+
+### Targeting Oracle 12.2
+
+An Oracle Client 19c can connect to a 12.2 database, so a 19c client is fine for a 12.2 server. To develop on a newer database (such as 19c) while staying compatible with 12.2, set `ORACLE_TARGET_VERSION=12.2`. Every pooled session then runs `ALTER SESSION SET OPTIMIZER_FEATURES_ENABLE = '12.2.0.1'`, and the API refuses to start against an older server. This does not stop you from writing SQL that only exists in 18c/19c, so test on a real 12.2 instance before release. On startup the API logs the driver mode, client version, and server version.
+
+### Transactions
+
+Inject `TransactionService` (global) and run related writes together. It commits when the callback resolves and rolls back when it throws. Use only the `manager` passed to the callback inside it. Oracle supports `READ COMMITTED` (default) and `SERIALIZABLE`.
+
+```ts
+await this.tx.run(async (manager) => {
+  await manager.remove(oldToken);
+  await manager.save(RefreshToken, newToken);
+});
+```
 
 `BACKEND_PORT` defaults to `3000`. `FRONTEND_URL` defaults to `http://localhost:5173` for CORS. The frontend forwards `/api/*` to `http://localhost:3000`, stripping `/api`. To change the API destination, copy `frontend/.env.example` to `frontend/.env.local` and set `BACKEND_URL` before building or starting Next.js. Restart after changes. This server-only setting is separate from the backend root `.env`.
 
 ## Database setup
 
+See the [Oracle schema diagram](backend/database/schema.md) for tables, columns, keys, and relationships.
+
 For an empty application schema:
 
 1. Have an administrator create the application user on the intended Oracle service. Review `backend/database/setup/01_grant_privileges.sql`, replace `dev` with your application username, and apply the required grants.
-2. Connect directly to that service as the application user and run `backend/database/setup/02_create_tables.sql` once. It creates the baseline tables and development accounts in the connected user's schema.
-3. From `backend/`, install dependencies and run `npm run migration:run`. The first migration creates `REFRESH_TOKEN`; later migrations maintain development passwords and role assignments.
+2. Set `DATABASE_SEED_PASSWORD` in `.env`. This is the initial application login password shared by the `admin` and `user` accounts. Quote the value if it contains spaces or `#`.
+3. From `backend/`, install dependencies and run `npm run db:setup`. The setup command creates `USERS` and inserts the two accounts with separately salted bcrypt hashes. Existing account passwords are preserved on retries.
+4. Run `npm run migration:run` from `backend/`.
 
-Do not run the baseline script against an existing schema. If tables already exist, check migration history with `npm run migration:show` before applying pending migrations. An existing `REFRESH_TOKEN` table with no corresponding migration history needs reconciliation before running its create-table migration.
+Do not run the baseline script against an existing schema. For an existing schema, review the migration history with `npm run migration:show`. The `DropLegacyAuthorizationTables` migration permanently removes data from the six legacy tables while preserving `USERS`. Back up the existing schema before applying it.
 
 Schema synchronization and automatic migrations are disabled. Starting the API does not create tables. `GET /health` checks application liveness; it does not verify that all schema tables exist.
 
-The baseline includes development accounts `admin` / `admin123` and `dev.user` / `dev123`. The optional seed runner adds reference data and five generated users; it does not replace initial schema setup.
+The optional seed runner adds five generated users after initial schema setup.
 
 ## Run locally
 
@@ -75,22 +93,20 @@ npm run migration:revert
 npm run seed:run
 ```
 
-Review generated migrations before applying them. Seeders run in dependency order: module categories, roles, system modules, then users. Reference seeders skip existing codes; the user seeder adds five users each time.
+Review generated migrations before applying them. The user seeder adds five users each time.
 
 ## Authentication and API
 
-Swagger describes user, role, module-category, and system-module endpoints and supports bearer authentication.
+Swagger describes the user and authentication endpoints and supports bearer authentication.
 
 | Endpoint | Access | Purpose |
 |---|---|---|
-| `POST /auth/login` | Public | Exchange username/password for access and refresh tokens |
-| `POST /auth/refresh` | Public | Rotate a refresh token |
-| `POST /auth/logout` | Bearer token | Revoke one or all refresh sessions |
-| `GET /auth/me` | Bearer token | Read the current user's identity and roles |
+| `POST /auth/login` | Public | Exchange username and password for an access token |
+| `GET /auth/me` | Bearer token | Read the current user's identity |
 
-Set `JWT_SECRET` and configure token lifetime with `JWT_ACCESS_EXPIRES_IN` and `JWT_REFRESH_EXPIRES_IN`. Passwords use bcrypt; refresh tokens are stored as SHA-256 hashes.
+Set `JWT_SECRET` and configure token lifetime with `JWT_ACCESS_EXPIRES_IN`. Passwords use bcrypt. Browser sign-out clears the access cookie. An issued token expires at the end of its configured lifetime.
 
-Connection pooling is controlled by `DB_POOL_MAX`, `DB_POOL_MIN`, `DB_POOL_INCREMENT`, `DB_POOL_TIMEOUT`, and optional `DB_QUEUE_MAX`.
+Both Thin and Thick modes use connection pooling. Configure the pool with `DB_POOL_MAX`, `DB_POOL_MIN`, `DB_POOL_INCREMENT`, `DB_POOL_TIMEOUT`, and optional `DB_QUEUE_MAX`.
 
 ## Build
 
