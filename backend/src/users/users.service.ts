@@ -6,6 +6,7 @@ import { USER_MODEL_TYPE } from '../access-control/access-control.constants';
 import { RolesService } from '../access-control/roles.service';
 import { AuditContext } from '../audits/audit-context';
 import { AuditsService } from '../audits/audits.service';
+import { RefreshToken } from '../auth/entities/refresh-token.entity';
 import { User } from './entities/user.entity';
 import { CreateUserDto } from './dto/create-user.dto';
 import { ListUsersQueryDto } from './dto/list-users-query.dto';
@@ -43,6 +44,8 @@ export class UsersService {
   constructor(
     @InjectRepository(User)
     private readonly repo: Repository<User>,
+    @InjectRepository(RefreshToken)
+    private readonly refreshTokens: Repository<RefreshToken>,
     private readonly audits: AuditsService,
     private readonly roles: RolesService,
   ) {}
@@ -141,6 +144,10 @@ export class UsersService {
       patch.password = await bcrypt.hash(dto.password, BCRYPT_ROUNDS);
     }
     const saved = await this.repo.save(Object.assign(user, patch));
+
+    // A deactivated or archived user must not be able to mint new access tokens. Their current
+    // access token still works until it expires (JWT_ACCESS_EXPIRES_IN); this closes the refresh path now.
+    if (deactivating) await this.refreshTokens.delete({ userId: id });
 
     const after = snapshot(saved);
     const changed = AUDITED_FIELDS.filter((f) => before[f] !== after[f]);
