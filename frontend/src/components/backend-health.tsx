@@ -1,6 +1,8 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { StatusAlert, StatusPill } from '@/components/ui/status';
+import { Skeleton } from '@/components/ui/skeleton';
 
 type HealthResponse = { status: string; timestamp: string };
 
@@ -29,25 +31,26 @@ export default function BackendHealth() {
     return () => controller.abort();
   }, []);
 
+  const healthy = health?.status.toLowerCase() === 'ok';
+
   return (
-    <section aria-live="polite">
-      <h2 style={{ fontSize: '1rem', textTransform: 'uppercase', letterSpacing: '0.05em', color: '#888' }}>
-        Backend Health
-      </h2>
-      {error && <p style={{ color: '#c00' }}>{error}</p>}
+    <section aria-live="polite" className="space-y-3">
+      <h2 className="text-xs font-medium tracking-wider text-muted-foreground uppercase">Backend health</h2>
+      {error && <StatusAlert status="error" title="Backend unreachable">Is the API running?</StatusAlert>}
       {health && (
-        <table style={{ borderCollapse: 'collapse', width: '100%' }}>
-          <tbody>
-            {Object.entries(health).map(([key, value]) => (
-              <tr key={key} style={{ borderBottom: '1px solid #eee' }}>
-                <th scope="row" style={{ padding: '8px 0', textAlign: 'left', fontWeight: 600, width: 120 }}>{key}</th>
-                <td style={{ padding: '8px 0', color: '#333' }}>{value}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <dl className="grid grid-cols-[100px_1fr] items-center gap-y-2 text-sm">
+          <dt className="font-medium">Status</dt>
+          <dd><StatusPill status={healthy ? 'success' : 'warning'} pulse={healthy}>{health.status}</StatusPill></dd>
+          <dt className="font-medium">Checked</dt>
+          <dd className="text-muted-foreground">{health.timestamp}</dd>
+        </dl>
       )}
-      {!health && !error && <p style={{ color: '#999' }}>Checking…</p>}
+      {!health && !error && (
+        <div className="space-y-2" aria-busy="true">
+          <StatusPill status="loading">Checking…</StatusPill>
+          <Skeleton className="h-4 w-48" />
+        </div>
+      )}
     </section>
   );
 }

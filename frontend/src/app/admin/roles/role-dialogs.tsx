@@ -1,10 +1,11 @@
 'use client';
 
 import { useMemo, useState, useTransition } from 'react';
-import { Lock, LoaderCircle, MoreHorizontal, Pencil, Trash2 } from 'lucide-react';
+import { DeleteIcon, EditIcon, LockIcon, MoreIcon } from '@/lib/icons';
 import { FormError } from '@/components/admin/form-error';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Spinner } from '@/components/ui/spinner';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
@@ -94,7 +95,7 @@ export function RoleDialog({ open, onOpenChange, role, permissions }: {
           <FormError message={error} />
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={pending}>Cancel</Button>
-            {!(role?.locked) && <Button type="submit" disabled={pending}>{pending && <LoaderCircle className="size-4 animate-spin" />}{role ? 'Save changes' : 'Create role'}</Button>}
+            {!(role?.locked) && <Button type="submit" disabled={pending}>{pending && <Spinner />}{role ? 'Save changes' : 'Create role'}</Button>}
           </DialogFooter>
         </form>
       </DialogContent>
@@ -123,7 +124,7 @@ export function DeleteRoleDialog({ open, onOpenChange, role }: { open: boolean; 
         <FormError message={error} />
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)} disabled={pending}>Cancel</Button>
-          <Button variant="destructive" onClick={confirm} disabled={pending}>{pending && <LoaderCircle className="size-4 animate-spin" />}Delete role</Button>
+          <Button variant="destructive" onClick={confirm} disabled={pending}>{pending && <Spinner />}Delete role</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
@@ -146,15 +147,15 @@ export function RoleRowActions({ role, permissions }: { role: RoleRecord; permis
     <div className="flex items-center justify-end">
       <DropdownMenu>
         <DropdownMenuTrigger render={<Button variant="ghost" size="icon" aria-label={`Actions for ${role.name}`} />}>
-          <MoreHorizontal className="size-4" />
+          <MoreIcon className="size-4" />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-44">
           <DropdownMenuItem onClick={() => setDialog('edit')}>
-            {role.locked ? <><Lock className="size-4" />View</> : <><Pencil className="size-4" />Edit</>}
+            {role.locked ? <><LockIcon className="size-4" />View</> : <><EditIcon className="size-4" />Edit</>}
           </DropdownMenuItem>
           {!role.protected && <>
             <DropdownMenuSeparator />
-            <DropdownMenuItem variant="destructive" onClick={() => setDialog('delete')}><Trash2 className="size-4" />Delete</DropdownMenuItem>
+            <DropdownMenuItem variant="destructive" onClick={() => setDialog('delete')}><DeleteIcon className="size-4" />Delete</DropdownMenuItem>
           </>}
         </DropdownMenuContent>
       </DropdownMenu>

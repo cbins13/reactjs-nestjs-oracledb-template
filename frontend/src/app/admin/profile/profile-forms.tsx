@@ -1,9 +1,10 @@
 'use client';
 
 import { useActionState, useState } from 'react';
-import { Eye, EyeOff, LoaderCircle } from 'lucide-react';
+import { HideIcon, ShowIcon } from '@/lib/icons';
 import { FormError, FormSuccess } from '@/components/admin/form-error';
 import { Button } from '@/components/ui/button';
+import { Spinner } from '@/components/ui/spinner';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import type { Profile } from '@/lib/types';
@@ -39,7 +40,7 @@ export function ProfileForm({ profile }: { profile: Profile }) {
       </Field>
       <FormError message={state.error} />
       <FormSuccess message={state.message} />
-      <Button type="submit" disabled={pending}>{pending && <LoaderCircle className="size-4 animate-spin" />}Save changes</Button>
+      <Button type="submit" disabled={pending}>{pending && <Spinner />}Save changes</Button>
     </form>
   );
 }
@@ -61,11 +62,11 @@ export function PasswordForm() {
       </Field>
       <label className="flex items-center gap-2 text-sm text-muted-foreground">
         <input type="checkbox" checked={show} onChange={(e) => setShow(e.target.checked)} className="size-4 accent-[var(--primary)]" />
-        {show ? <EyeOff className="size-4" /> : <Eye className="size-4" />}Show passwords
+        {show ? <HideIcon className="size-4" /> : <ShowIcon className="size-4" />}Show passwords
       </label>
       <FormError message={state.error} />
       <FormSuccess message={state.message} />
-      <Button type="submit" disabled={pending}>{pending && <LoaderCircle className="size-4 animate-spin" />}Change password</Button>
+      <Button type="submit" disabled={pending}>{pending && <Spinner />}Change password</Button>
     </form>
   );
 }

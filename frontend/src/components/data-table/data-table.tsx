@@ -13,7 +13,7 @@ import {
   type SortingState,
   type Updater,
 } from '@tanstack/react-table';
-import { ArrowDown, ArrowUp, ArrowUpDown, Columns3, X } from 'lucide-react';
+import { CloseIcon, ColumnsIcon, SortAscIcon, SortDescIcon, SortIcon as SortNeutralIcon } from '@/lib/icons';
 import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
@@ -45,9 +45,9 @@ const emptyFilters: ColumnFiltersState = [];
 const emptySorting: SortingState = [];
 
 function SortIcon({ direction }: { direction: false | 'asc' | 'desc' }) {
-  if (direction === 'asc') return <ArrowUp className="size-3.5" />;
-  if (direction === 'desc') return <ArrowDown className="size-3.5" />;
-  return <ArrowUpDown className="size-3.5 opacity-40" />;
+  if (direction === 'asc') return <SortAscIcon className="size-3.5" />;
+  if (direction === 'desc') return <SortDescIcon className="size-3.5" />;
+  return <SortNeutralIcon className="size-3.5 opacity-40" />;
 }
 
 function FilterField<TData extends RowData>({ column }: { column: AnyColumn<TData> }) {
@@ -173,11 +173,11 @@ export function DataTable<TData extends RowData>({ columns, data, getRowId, mode
       <div className="flex flex-wrap items-end gap-3">
         {filterColumns.map((column) => <FilterField key={column.id} column={column} />)}
         {activeFilters > 0 && (
-          <Button variant="ghost" onClick={() => table.resetColumnFilters(true)}><X className="size-4" />Clear filters</Button>
+          <Button variant="ghost" onClick={() => table.resetColumnFilters(true)}><CloseIcon className="size-4" />Clear filters</Button>
         )}
         {hideable.length > 0 && (
           <DropdownMenu>
-            <DropdownMenuTrigger render={<Button variant="outline" className="ml-auto" />}><Columns3 className="size-4" />Columns</DropdownMenuTrigger>
+            <DropdownMenuTrigger render={<Button variant="outline" className="ml-auto" />}><ColumnsIcon className="size-4" />Columns</DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-44">
               {hideable.map((column) => (
                 <DropdownMenuCheckboxItem key={column.id} checked={column.getIsVisible()} onCheckedChange={(v) => column.toggleVisibility(!!v)}>

@@ -2,15 +2,17 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { ClipboardList, KeyRound, LayoutDashboard, UserCog, Users, type LucideIcon } from 'lucide-react';
+import { motion } from 'motion/react';
+import { spring } from '@/lib/motion';
+import { AuditIcon, OverviewIcon, ProfileIcon, RolesIcon, UsersIcon, type LucideIcon } from '@/lib/icons';
 import { cn } from '@/lib/utils';
 
 const ICONS: Record<string, LucideIcon> = {
-  overview: LayoutDashboard,
-  users: Users,
-  roles: KeyRound,
-  audits: ClipboardList,
-  profile: UserCog,
+  overview: OverviewIcon,
+  users: UsersIcon,
+  roles: RolesIcon,
+  audits: AuditIcon,
+  profile: ProfileIcon,
 };
 
 export type NavItem = { href: string; label: string; icon: keyof typeof ICONS };
@@ -24,9 +26,10 @@ export function AdminNav({ items }: { items: NavItem[] }) {
         const Icon = ICONS[item.icon];
         return (
           <Link key={item.href} href={item.href} aria-current={active ? 'page' : undefined}
-            className={cn('flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium transition-colors',
-              active ? 'bg-primary/10 text-primary' : 'text-muted-foreground hover:bg-muted hover:text-foreground')}>
-            <Icon className="size-4" />{item.label}
+            className={cn('relative flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium transition-colors',
+              active ? 'text-primary' : 'text-muted-foreground hover:bg-muted hover:text-foreground')}>
+            {active && <motion.span layoutId="admin-nav-active" transition={spring} className="absolute inset-0 rounded-lg bg-primary/10" />}
+            <Icon className="relative size-4" /><span className="relative">{item.label}</span>
           </Link>
         );
       })}

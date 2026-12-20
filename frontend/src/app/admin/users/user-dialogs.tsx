@@ -1,9 +1,10 @@
 'use client';
 
 import { useState, useTransition } from 'react';
-import { LoaderCircle } from 'lucide-react';
+
 import { FormError } from '@/components/admin/form-error';
 import { Button } from '@/components/ui/button';
+import { Spinner } from '@/components/ui/spinner';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
@@ -80,7 +81,7 @@ export function UserDialog({ open, onOpenChange, user, roles }: {
           <FormError message={error} />
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={pending}>Cancel</Button>
-            <Button type="submit" disabled={pending}>{pending && <LoaderCircle className="size-4 animate-spin" />}{editing ? 'Save changes' : 'Create user'}</Button>
+            <Button type="submit" disabled={pending}>{pending && <Spinner />}{editing ? 'Save changes' : 'Create user'}</Button>
           </DialogFooter>
         </form>
       </DialogContent>
@@ -115,7 +116,7 @@ export function UserRolesDialog({ open, onOpenChange, user, roles }: {
         <FormError message={error} />
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)} disabled={pending}>Cancel</Button>
-          <Button onClick={save} disabled={pending}>{pending && <LoaderCircle className="size-4 animate-spin" />}Save roles</Button>
+          <Button onClick={save} disabled={pending}>{pending && <Spinner />}Save roles</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
@@ -145,7 +146,7 @@ export function DeleteUserDialog({ open, onOpenChange, user }: { open: boolean; 
         <FormError message={error} />
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)} disabled={pending}>Cancel</Button>
-          <Button variant="destructive" onClick={confirm} disabled={pending}>{pending && <LoaderCircle className="size-4 animate-spin" />}Delete user</Button>
+          <Button variant="destructive" onClick={confirm} disabled={pending}>{pending && <Spinner />}Delete user</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

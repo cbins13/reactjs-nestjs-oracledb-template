@@ -1,15 +1,9 @@
-import { CircleAlert } from 'lucide-react';
+import { StatusAlert, StatusAlertPresence } from '@/components/ui/status';
 
-export function FormError({ message }: { message: string }) {
-  if (!message) return null;
-  return (
-    <div role="alert" className="flex gap-2.5 rounded-lg border border-destructive/20 bg-destructive/5 p-3 text-sm leading-5 text-destructive">
-      <CircleAlert className="mt-0.5 size-4 shrink-0" /><span>{message}</span>
-    </div>
-  );
+export function FormError({ message, id }: { message: string; id?: string }) {
+  return <StatusAlertPresence>{message && <StatusAlert key={message} id={id} status="error">{message}</StatusAlert>}</StatusAlertPresence>;
 }
 
 export function FormSuccess({ message }: { message: string }) {
-  if (!message) return null;
-  return <p role="status" className="rounded-lg border border-primary/20 bg-primary/5 p-3 text-sm text-primary">{message}</p>;
+  return <StatusAlertPresence>{message && <StatusAlert key={message} status="success">{message}</StatusAlert>}</StatusAlertPresence>;
 }

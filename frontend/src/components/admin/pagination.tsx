@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { ChevronLeftIcon, ChevronRightIcon } from '@/lib/icons';
 import { buttonVariants } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 
@@ -24,11 +24,11 @@ export function Pagination({ page, limit, total, basePath, query }: {
       <div className="flex items-center gap-2">
         <span className="mr-2">Page {Math.min(page, pages)} of {pages}</span>
         {page > 1
-          ? <Link href={href(page - 1)} className={link}><ChevronLeft className="size-3.5" />Previous</Link>
-          : <span aria-disabled="true" className={off}><ChevronLeft className="size-3.5" />Previous</span>}
+          ? <Link href={href(page - 1)} className={link}><ChevronLeftIcon className="size-3.5" />Previous</Link>
+          : <span aria-disabled="true" className={off}><ChevronLeftIcon className="size-3.5" />Previous</span>}
         {page < pages
-          ? <Link href={href(page + 1)} className={link}>Next<ChevronRight className="size-3.5" /></Link>
-          : <span aria-disabled="true" className={off}>Next<ChevronRight className="size-3.5" /></span>}
+          ? <Link href={href(page + 1)} className={link}>Next<ChevronRightIcon className="size-3.5" /></Link>
+          : <span aria-disabled="true" className={off}>Next<ChevronRightIcon className="size-3.5" /></span>}
       </div>
     </nav>
   );

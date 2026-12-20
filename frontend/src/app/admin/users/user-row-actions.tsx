@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from 'react';
 import Link from 'next/link';
-import { History, KeyRound, MoreHorizontal, Pencil, Power, Trash2 } from 'lucide-react';
+import { DeleteIcon, EditIcon, HistoryIcon, MoreIcon, PowerIcon, RolesIcon } from '@/lib/icons';
 import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import type { RoleRecord, UserRecord } from '@/lib/types';
@@ -32,18 +32,18 @@ export function UserRowActions({ user, roles, isSelf, canViewAudits }: {
       {error && <span role="alert" className="max-w-48 text-right text-xs text-destructive">{error}</span>}
       <DropdownMenu>
         <DropdownMenuTrigger render={<Button variant="ghost" size="icon" aria-label={`Actions for ${user.username}`} />}>
-          <MoreHorizontal className="size-4" />
+          <MoreIcon className="size-4" />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-48">
-          <DropdownMenuItem onClick={() => setDialog('edit')}><Pencil className="size-4" />Edit details</DropdownMenuItem>
-          {roles && <DropdownMenuItem onClick={() => setDialog('roles')}><KeyRound className="size-4" />Manage roles</DropdownMenuItem>}
-          {!isSelf && <DropdownMenuItem onClick={toggleStatus}><Power className="size-4" />{inactive ? 'Activate' : 'Deactivate'}</DropdownMenuItem>}
+          <DropdownMenuItem onClick={() => setDialog('edit')}><EditIcon className="size-4" />Edit details</DropdownMenuItem>
+          {roles && <DropdownMenuItem onClick={() => setDialog('roles')}><RolesIcon className="size-4" />Manage roles</DropdownMenuItem>}
+          {!isSelf && <DropdownMenuItem onClick={toggleStatus}><PowerIcon className="size-4" />{inactive ? 'Activate' : 'Deactivate'}</DropdownMenuItem>}
           {canViewAudits && (
-            <DropdownMenuItem render={<Link href={`/admin/audits?auditableType=User&auditableId=${user.id}`} />}><History className="size-4" />View history</DropdownMenuItem>
+            <DropdownMenuItem render={<Link href={`/admin/audits?auditableType=User&auditableId=${user.id}`} />}><HistoryIcon className="size-4" />View history</DropdownMenuItem>
           )}
           {!isSelf && <>
             <DropdownMenuSeparator />
-            <DropdownMenuItem variant="destructive" onClick={() => setDialog('delete')}><Trash2 className="size-4" />Delete</DropdownMenuItem>
+            <DropdownMenuItem variant="destructive" onClick={() => setDialog('delete')}><DeleteIcon className="size-4" />Delete</DropdownMenuItem>
           </>}
         </DropdownMenuContent>
       </DropdownMenu>

@@ -1,10 +1,11 @@
 import type { ReactNode } from 'react';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import { Layers2, LogOut } from 'lucide-react';
+import { BrandIcon, SignOutIcon } from '@/lib/icons';
 import { logout } from '@/app/actions/auth';
 import { AdminNav, type NavItem } from '@/components/admin/admin-nav';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { ThemeToggle } from '@/components/theme/theme-toggle';
 import { Button } from '@/components/ui/button';
 import { apiOrThrow } from '@/lib/api';
 import { initials } from '@/lib/format';
@@ -26,10 +27,10 @@ export default async function AdminLayout({ children }: { children: ReactNode })
   ];
 
   return (
-    <div className="grid min-h-svh bg-muted/30 md:grid-cols-[250px_1fr]">
+    <div className="grid min-h-svh bg-muted/40 md:grid-cols-[250px_1fr]">
       <aside className="flex flex-col gap-6 border-b bg-background p-4 md:sticky md:top-0 md:h-svh md:border-r md:border-b-0">
         <Link href="/admin" className="flex items-center gap-2.5 px-2 pt-1 font-semibold tracking-tight">
-          <Layers2 className="size-5 text-primary" />Workspace
+          <span className="flex size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground shadow-xs"><BrandIcon className="size-4" /></span>Workspace
         </Link>
         <AdminNav items={items} />
         <div className="mt-auto flex items-center gap-3 border-t pt-4">
@@ -41,8 +42,9 @@ export default async function AdminLayout({ children }: { children: ReactNode })
             <p className="truncate text-sm font-medium">{profile.displayname}</p>
             <p className="truncate text-xs text-muted-foreground">@{profile.username}</p>
           </div>
+          <ThemeToggle />
           <form action={logout}>
-            <Button type="submit" variant="ghost" size="icon" aria-label="Sign out"><LogOut className="size-4" /></Button>
+            <Button type="submit" variant="ghost" size="icon" aria-label="Sign out"><SignOutIcon className="size-4" /></Button>
           </form>
         </div>
       </aside>
