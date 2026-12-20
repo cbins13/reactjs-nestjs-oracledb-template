@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { ArrowRightIcon, AuditIcon, ProfileIcon, RolesIcon, UsersIcon, type LucideIcon } from '@/lib/icons';
+import { ArrowRightIcon, AuditIcon, EmployeesIcon, ProfileIcon, RolesIcon, UsersIcon, type LucideIcon } from '@/lib/icons';
 import { Stagger, StaggerItem } from '@/components/motion';
 import BackendHealth from '@/components/backend-health';
 import { PageHeader } from '@/components/admin/page-header';
@@ -15,6 +15,7 @@ export default async function AdminHome() {
   const session = (await getSession())!;
   const links: { href: string; title: string; text: string; icon: LucideIcon; show: boolean }[] = [
     { href: '/admin/users', title: 'UsersIcon', text: 'Create accounts, change status and assign roles.', icon: UsersIcon, show: can(session, 'users.manage') },
+    { href: '/admin/employees', title: 'Employee records', text: 'View and manage employee records.', icon: EmployeesIcon, show: can(session, 'employees.view') },
     { href: '/admin/roles', title: 'Roles & permissions', text: 'Decide what each role is allowed to do.', icon: RolesIcon, show: can(session, 'roles.manage') },
     { href: '/admin/audits', title: 'Audit log', text: 'Review sign-ins and every change made.', icon: AuditIcon, show: can(session, 'audits.view') },
     { href: '/admin/profile', title: 'My profile', text: 'Update your details and password.', icon: ProfileIcon, show: true },

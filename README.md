@@ -97,11 +97,14 @@ npx typeorm-ts-node-commonjs migration:generate src/database/migrations/Descript
 npx typeorm-ts-node-commonjs migration:create src/database/migrations/DescriptiveName
 npm run migration:revert
 npm run seed:run
+npm run seed:employees
 ```
 
 For a step-by-step example, see [How to create a migration](backend/src/database/migrations/README.md).
 
 Review generated migrations before applying them. The user seeder adds five users each time.
+
+`seed:employees` sets up the Employee records example for development: the accounts `employee.viewer` (can only view) and `employee.admin` (can also add, edit and delete), plus five made-up records if the table is empty. Both accounts use `DATABASE_SEED_PASSWORD`. Run the migrations first. It is safe to run again, and it refuses to run when `NODE_ENV` is `production`.
 
 ## Authentication and API
 

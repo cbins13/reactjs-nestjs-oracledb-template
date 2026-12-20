@@ -2,6 +2,8 @@
 
 This guide builds an **Employee records** page: a table with search, a filter, sorting and paging, plus buttons that only appear for people allowed to use them. Reuse it for any other page by changing the names.
 
+> **This example is already built in this project.** Use [employees/](employees/) as working code to compare with, and change the names when you follow the steps for your own page.
+
 | Permission | What the person sees |
 |---|---|
 | None of these | No menu link, and a "You don't have access" message if they open the URL |

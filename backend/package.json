@@ -21,6 +21,7 @@
     "migration:show": "npm run typeorm -- -d src/config/data-source.ts migration:show",
     "db:setup": "ts-node -r tsconfig-paths/register src/database/setup.ts",
     "seed:run": "ts-node -r tsconfig-paths/register src/database/seeders/main.seeder.ts",
+    "seed:employees": "ts-node -r tsconfig-paths/register src/database/seed-employees.ts",
     "test": "jest",
     "test:watch": "jest --watch"
   },

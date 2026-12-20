@@ -2,6 +2,8 @@
 
 This guide builds the `EMPLOYEES` table and the `/employees` API used by the Employee records page. Reuse it for other records by changing the names.
 
+> **This example is already built in this project.** Use [src/employees/](src/employees/) as working code to compare with, and change the names when you follow the steps for your own page.
+
 It is the second of three guides:
 
 1. [Add the permissions](src/database/migrations/README.md)

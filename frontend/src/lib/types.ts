@@ -13,6 +13,15 @@ export type UserRecord = {
   updatedon: string;
 };
 
+export type EmployeeRecord = {
+  id: number;
+  employeeNo: string;
+  name: string;
+  department: string | null;
+  status: 'ACTIVE' | 'INACTIVE';
+  hiredOn: string;
+};
+
 export type RoleRecord = {
   id: number;
   name: string;

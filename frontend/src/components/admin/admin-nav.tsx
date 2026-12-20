@@ -4,12 +4,13 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { motion } from 'motion/react';
 import { spring } from '@/lib/motion';
-import { AuditIcon, OverviewIcon, ProfileIcon, RolesIcon, UsersIcon, type LucideIcon } from '@/lib/icons';
+import { AuditIcon, EmployeesIcon, OverviewIcon, ProfileIcon, RolesIcon, UsersIcon, type LucideIcon } from '@/lib/icons';
 import { cn } from '@/lib/utils';
 
 const ICONS: Record<string, LucideIcon> = {
   overview: OverviewIcon,
   users: UsersIcon,
+  employees: EmployeesIcon,
   roles: RolesIcon,
   audits: AuditIcon,
   profile: ProfileIcon,

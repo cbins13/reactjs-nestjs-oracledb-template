@@ -7,7 +7,9 @@ A migration is a file that makes one change to the database. It has two methods:
 
 Each database records which migrations it has already run, in the `TYPEORM_MIGRATIONS` table, so each one runs only once. Migrations never run by themselves; you run them with a command.
 
-This guide adds the permissions for a future **employee records** page:
+> **This example is already built in this project.** Use [AddEmployeePermissions](1797984000000-AddEmployeePermissions.ts) as working code to compare with, and change the names when you follow the steps for your own page.
+
+This guide adds the permissions for an **employee records** page:
 
 | Permission | Allows |
 |---|---|
@@ -100,7 +102,7 @@ Run `npm run migration:show` again. Yours should now have an `[X]`.
 
 1. Sign in as a super-admin and open **Roles & permissions**.
 2. Click **New role**. An **employees** group with the four permissions should appear.
-3. Create the roles:
+3. Create the roles (the project's own migration already adds these two):
    - `employee-viewer`: tick `employees.view`.
    - `employee-admin`: tick all four.
 4. Assign the roles to people on the **Users** page.

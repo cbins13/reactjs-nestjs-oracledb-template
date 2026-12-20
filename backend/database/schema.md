@@ -156,4 +156,27 @@ Neither table has foreign keys.
   - `login`, `login_failed` (reason `bad_password`, `archived` or `inactive`) and `logout`, tagged `auth`. Failed logins for unknown usernames are not recorded.
   - `USER_ID` is the signed-in user who made the change, or the user themselves for `login` events.
 
-All four planned steps are applied. The music tables in the template are not part of this schema.
+Step 5: [CreateEmployees](../src/database/migrations/1798070400000-CreateEmployees.ts)
+
+```mermaid
+erDiagram
+    ORGANIZATIONS ||--o{ EMPLOYEES : "employs"
+    EMPLOYEES {
+        NUMBER ID PK "Identity"
+        CHAR26 ORGANIZATION_ID FK "NOT NULL, UK with EMPLOYEE_NO"
+        NVARCHAR2(50) EMPLOYEE_NO "UK with ORGANIZATION_ID"
+        NVARCHAR2(255) NAME
+        NVARCHAR2(255) DEPARTMENT "Nullable"
+        NVARCHAR2(20) STATUS "ACTIVE or INACTIVE"
+        DATE HIRED_ON
+        TIMESTAMP CREATEDON
+        TIMESTAMP UPDATEDON
+    }
+```
+
+- `ORGANIZATION_ID` decides who sees a record: the API only returns employees of the signed-in user's organization.
+- `(ORGANIZATION_ID, EMPLOYEE_NO)` is unique, so organizations can reuse each other's numbers. The same index covers the foreign key.
+- Employee changes are recorded in `AUDITS` with `AUDITABLE_TYPE` = `Employee`.
+- The [AddEmployeePermissions](../src/database/migrations/1797984000000-AddEmployeePermissions.ts) migration seeds permissions `employees.view`, `employees.create`, `employees.update` and `employees.delete`, all granted to `super-admin`, and the roles `employee-viewer` (`employees.view`) and `employee-admin` (all four).
+
+The four steps planned from the template are applied; step 5 is not part of the template. The music tables in the template are not part of this schema.

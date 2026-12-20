@@ -13,6 +13,7 @@ import { RefreshToken } from '../auth/entities/refresh-token.entity';
 import { Setting } from '../settings/entities/setting.entity';
 import { Audit } from '../audits/entities/audit.entity';
 import { Organization } from '../organizations/entities/organization.entity';
+import { Employee } from '../employees/employee.entity';
 
 // Standalone DataSource used by the TypeORM CLI and seed runner.
 // Not injected into NestJS DI — database.config.ts handles that.
@@ -26,7 +27,7 @@ const options: DataSourceOptions & SeederOptions = {
   password: process.env.DATABASE_PASSWORD ?? 'DevPass123!',
   ...oraclePoolOptions(),
 
-  entities: [User, Organization, Permission, Role, ModelHasPermission, ModelHasRole, RoleHasPermission, RefreshToken, Setting, Audit],
+  entities: [User, Organization, Permission, Role, ModelHasPermission, ModelHasRole, RoleHasPermission, RefreshToken, Setting, Audit, Employee],
 
   // Migrations — TypeORM tracks which have run in TYPEORM_MIGRATIONS table.
   migrations: ['src/database/migrations/*.ts'],

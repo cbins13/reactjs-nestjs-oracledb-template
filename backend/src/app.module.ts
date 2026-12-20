@@ -13,6 +13,7 @@ import { PermissionsGuard } from './access-control/guards/permissions.guard';
 import { SettingsModule } from './settings/settings.module';
 import { AuditsModule } from './audits/audits.module';
 import { UsersModule } from './users/users.module';
+import { EmployeesModule } from './employees/employees.module';
 
 @Module({
   imports: [
@@ -23,6 +24,7 @@ import { UsersModule } from './users/users.module';
     TypeOrmModule.forRootAsync({ useFactory: databaseConfig }),
     DatabaseModule,
     UsersModule,
+    EmployeesModule,
     AccessControlModule,
     SettingsModule,
     AuditsModule,

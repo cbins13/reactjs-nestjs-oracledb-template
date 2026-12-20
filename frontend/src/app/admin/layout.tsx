@@ -21,6 +21,7 @@ export default async function AdminLayout({ children }: { children: ReactNode })
   const items: NavItem[] = [
     { href: '/admin', label: 'Overview', icon: 'overview' },
     ...(can(session, 'users.manage') ? [{ href: '/admin/users', label: 'Users', icon: 'users' } as NavItem] : []),
+    ...(can(session, 'employees.view') ? [{ href: '/admin/employees', label: 'Employee records', icon: 'employees' } as NavItem] : []),
     ...(can(session, 'roles.manage') ? [{ href: '/admin/roles', label: 'Roles & permissions', icon: 'roles' } as NavItem] : []),
     ...(can(session, 'audits.view') ? [{ href: '/admin/audits', label: 'Audit log', icon: 'audits' } as NavItem] : []),
     { href: '/admin/profile', label: 'My profile', icon: 'profile' },

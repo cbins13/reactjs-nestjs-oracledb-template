@@ -15,6 +15,7 @@ export {
   Layers2 as BrandIcon,
   LayoutDashboard as OverviewIcon,
   Users as UsersIcon,
+  IdCard as EmployeesIcon,
   KeyRound as RolesIcon,
   ClipboardList as AuditIcon,
   UserCog as ProfileIcon,

@@ -11,6 +11,7 @@ import { RefreshToken } from '../auth/entities/refresh-token.entity';
 import { Setting } from '../settings/entities/setting.entity';
 import { Audit } from '../audits/entities/audit.entity';
 import { Organization } from '../organizations/entities/organization.entity';
+import { Employee } from '../employees/employee.entity';
 
 export const databaseConfig = (): TypeOrmModuleOptions => ({
   type: 'oracle',
@@ -20,7 +21,7 @@ export const databaseConfig = (): TypeOrmModuleOptions => ({
   username: process.env.DATABASE_USER ?? 'dev',
   password: process.env.DATABASE_PASSWORD ?? 'DevPass123!',
   ...oraclePoolOptions(),
-  entities: [User, Organization, Permission, Role, ModelHasPermission, ModelHasRole, RoleHasPermission, RefreshToken, Setting, Audit],
+  entities: [User, Organization, Permission, Role, ModelHasPermission, ModelHasRole, RoleHasPermission, RefreshToken, Setting, Audit, Employee],
 
   // Schema is managed by Oracle init SQL scripts (backend/database/setup/).
   // TypeORM migrations handle every schema change from the baseline onward.
