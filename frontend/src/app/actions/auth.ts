@@ -3,7 +3,8 @@
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { backendFetch } from '@/lib/backend';
-import { ACCESS_COOKIE } from '@/lib/session';
+import { ACCESS_COOKIE, REFRESH_COOKIE, parseTokens, type TokenPair } from '@/lib/auth-constants';
+import { storeTokens } from '@/lib/auth-cookies';
 
 export type LoginState = { error: string; username: string };
 
@@ -35,23 +36,36 @@ export async function login(_previous: LoginState, formData: FormData): Promise<
     };
   }
 
-  let tokens: { accessToken: string; expiresIn: number };
+  let tokens: TokenPair | null = null;
   try {
-    const data = await response.json();
-    if (typeof data?.accessToken !== 'string' || !data.accessToken ||
-      !Number.isSafeInteger(data.expiresIn) || data.expiresIn <= 0) throw new Error('Invalid token response');
-    tokens = data;
+    tokens = parseTokens(await response.json());
   } catch {
+    tokens = null;
+  }
+  if (!tokens) {
     return { error: 'The sign-in service returned an invalid response. Please try again.', username: trimmedUsername };
   }
-  const cookieStore = await cookies();
-  const options = { httpOnly: true, secure: process.env.NODE_ENV === 'production', sameSite: 'lax' as const, path: '/' };
-  cookieStore.set(ACCESS_COOKIE, tokens.accessToken, { ...options, maxAge: tokens.expiresIn });
-  redirect('/dashboard');
+  await storeTokens(tokens);
+  redirect('/admin');
 }
 
 export async function logout() {
   const cookieStore = await cookies();
+  const access = cookieStore.get(ACCESS_COOKIE)?.value;
+  const refresh = cookieStore.get(REFRESH_COOKIE)?.value;
+  // Revoke this browser's refresh token on the backend (and record the logout); a failure must not trap the user signed in.
+  if (access) {
+    try {
+      await backendFetch('/auth/logout', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${access}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify(refresh ? { refreshToken: refresh } : {}),
+      });
+    } catch {
+      // Ignore: local cookies are cleared below regardless.
+    }
+  }
   cookieStore.delete(ACCESS_COOKIE);
+  cookieStore.delete(REFRESH_COOKIE);
   redirect('/login');
 }

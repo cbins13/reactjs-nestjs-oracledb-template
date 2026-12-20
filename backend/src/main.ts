@@ -33,7 +33,7 @@ async function bootstrap() {
     .setTitle('Next.js · NestJS · Oracle API')
     .setDescription(
       'REST API documentation for the NestJS + Oracle development stack.\n\n' +
-        '**Areas:** Auth · Users · Audits\n\n' +
+        '**Areas:** Auth · Users · Roles · Audits\n\n' +
         'Sign in with `POST /auth/login`, then click **Authorize** and paste the access token to call protected routes. ' +
         'Some routes also need a permission (for example `users.manage` or `audits.view`); a missing one returns 403.',
     )
@@ -50,6 +50,7 @@ async function bootstrap() {
     .addTag('health', 'Application liveness check')
     .addTag('auth', 'Sign in, token refresh, sign out and the current identity')
     .addTag('users', 'User accounts (requires users.manage)')
+    .addTag('roles', 'Roles, permissions and role assignment (requires roles.manage)')
     .addTag('audits', 'Audit log of sign-ins and user changes (requires audits.view)')
     .build();
 

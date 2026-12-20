@@ -1,7 +1,7 @@
 import { Controller, Get, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiForbiddenResponse, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { RequirePermissions } from '../access-control/decorators/require-permissions.decorator';
-import { AuditsService, AuditPage } from './audits.service';
+import { AuditsService, AuditFacets, AuditPage } from './audits.service';
 import { ListAuditsQueryDto } from './dto/list-audits-query.dto';
 
 @ApiTags('audits')
@@ -17,5 +17,11 @@ export class AuditsController {
   @ApiOkResponse({ description: '{ items, total, page, limit }; oldValues and newValues are parsed JSON' })
   list(@Query() query: ListAuditsQueryDto): Promise<AuditPage> {
     return this.audits.list(query);
+  }
+
+  @Get('facets')
+  @ApiOperation({ summary: 'Distinct events, record types and tags, for filter dropdowns' })
+  facets(): Promise<AuditFacets> {
+    return this.audits.facets();
   }
 }

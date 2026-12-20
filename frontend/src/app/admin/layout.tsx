@@ -1,0 +1,54 @@
+import type { ReactNode } from 'react';
+import Link from 'next/link';
+import { redirect } from 'next/navigation';
+import { Layers2, LogOut } from 'lucide-react';
+import { logout } from '@/app/actions/auth';
+import { AdminNav, type NavItem } from '@/components/admin/admin-nav';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { Button } from '@/components/ui/button';
+import { apiOrThrow } from '@/lib/api';
+import { initials } from '@/lib/format';
+import { can } from '@/lib/permissions';
+import { getSession } from '@/lib/session';
+import type { Profile } from '@/lib/types';
+
+export default async function AdminLayout({ children }: { children: ReactNode }) {
+  const session = await getSession();
+  if (!session) redirect('/login');
+  const profile = await apiOrThrow<Profile>('/auth/me/profile');
+
+  const items: NavItem[] = [
+    { href: '/admin', label: 'Overview', icon: 'overview' },
+    ...(can(session, 'users.manage') ? [{ href: '/admin/users', label: 'Users', icon: 'users' } as NavItem] : []),
+    ...(can(session, 'roles.manage') ? [{ href: '/admin/roles', label: 'Roles & permissions', icon: 'roles' } as NavItem] : []),
+    ...(can(session, 'audits.view') ? [{ href: '/admin/audits', label: 'Audit log', icon: 'audits' } as NavItem] : []),
+    { href: '/admin/profile', label: 'My profile', icon: 'profile' },
+  ];
+
+  return (
+    <div className="grid min-h-svh bg-muted/30 md:grid-cols-[250px_1fr]">
+      <aside className="flex flex-col gap-6 border-b bg-background p-4 md:sticky md:top-0 md:h-svh md:border-r md:border-b-0">
+        <Link href="/admin" className="flex items-center gap-2.5 px-2 pt-1 font-semibold tracking-tight">
+          <Layers2 className="size-5 text-primary" />Workspace
+        </Link>
+        <AdminNav items={items} />
+        <div className="mt-auto flex items-center gap-3 border-t pt-4">
+          <Avatar>
+            {profile.avatar && <AvatarImage src={profile.avatar} alt="" />}
+            <AvatarFallback>{initials(profile.displayname || profile.username)}</AvatarFallback>
+          </Avatar>
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-sm font-medium">{profile.displayname}</p>
+            <p className="truncate text-xs text-muted-foreground">@{profile.username}</p>
+          </div>
+          <form action={logout}>
+            <Button type="submit" variant="ghost" size="icon" aria-label="Sign out"><LogOut className="size-4" /></Button>
+          </form>
+        </div>
+      </aside>
+      <main className="min-w-0 px-6 py-8 md:px-10">
+        <div className="mx-auto max-w-6xl space-y-6">{children}</div>
+      </main>
+    </div>
+  );
+}

@@ -7,7 +7,7 @@ import { getSession } from '@/lib/session';
 export const metadata: Metadata = { title: 'Sign in | Workspace' };
 
 export default async function LoginPage() {
-  if (await getSession()) redirect('/dashboard');
+  if (await getSession()) redirect('/admin');
 
   return (
     <main className="grid min-h-svh lg:grid-cols-[1fr_1fr]">

@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Post, Req } from '@nestjs/common';
+import { Body, Controller, Get, Patch, Post, Req } from '@nestjs/common';
 import {
   ApiBearerAuth,
   ApiOkResponse,
@@ -13,12 +13,17 @@ import { LoginDto } from './dto/login.dto';
 import { RefreshBodyDto } from './dto/refresh-body.dto';
 import { LogoutBodyDto } from './dto/logout-body.dto';
 import { TokensResponseDto } from './dto/tokens-response.dto';
+import { ChangePasswordDto, UpdateProfileDto } from '../users/dto/update-profile.dto';
+import { UsersService } from '../users/users.service';
 import type { RequestWithUser } from './types/request-with-user';
 
 @ApiTags('auth')
 @Controller('auth')
 export class AuthController {
-  constructor(private readonly auth: AuthService) {}
+  constructor(
+    private readonly auth: AuthService,
+    private readonly users: UsersService,
+  ) {}
 
   @Public()
   @Post('login')
@@ -55,5 +60,28 @@ export class AuthController {
       roles: req.user.roles,
       permissions: req.user.permissions,
     };
+  }
+
+  @Get('me/profile')
+  @ApiBearerAuth('access-token')
+  @ApiOperation({ summary: 'Your own profile with your current roles and permissions' })
+  profile(@Req() req: RequestWithUser) {
+    return this.auth.profile(req.user.userId);
+  }
+
+  @Patch('me/profile')
+  @ApiBearerAuth('access-token')
+  @ApiOperation({ summary: 'Update your own display name, email or avatar' })
+  async updateProfile(@Req() req: RequestWithUser, @Body() dto: UpdateProfileDto) {
+    await this.users.update(req.user.userId, dto, auditContext(req));
+    return this.auth.profile(req.user.userId);
+  }
+
+  @Post('me/password')
+  @ApiBearerAuth('access-token')
+  @ApiOperation({ summary: 'Change your password; signs out other sessions and returns new tokens for this one' })
+  @ApiOkResponse({ type: TokensResponseDto })
+  changePassword(@Req() req: RequestWithUser, @Body() dto: ChangePasswordDto): Promise<TokensResponseDto> {
+    return this.auth.changePassword(req.user.userId, dto.currentPassword, dto.newPassword, auditContext(req));
   }
 }

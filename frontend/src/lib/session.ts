@@ -1,12 +1,20 @@
 import 'server-only';
+import { cache } from 'react';
 import { cookies } from 'next/headers';
 import { backendFetch } from '@/lib/backend';
+import { ACCESS_COOKIE } from '@/lib/auth-constants';
+import type { Access } from '@/lib/permissions';
 
-export const ACCESS_COOKIE = 'workspace_access';
+export { ACCESS_COOKIE };
 
-export type SessionUser = { userId: number; username: string };
+export type SessionUser = Access & { userId: number; username: string };
 
-export async function getSession(): Promise<SessionUser | null> {
+function strings(value: unknown): string[] {
+  return Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string') : [];
+}
+
+/** The signed-in user as the backend sees them in the access token; null when signed out. */
+export const getSession = cache(async (): Promise<SessionUser | null> => {
   const token = (await cookies()).get(ACCESS_COOKIE)?.value;
   if (!token) return null;
   try {
@@ -18,8 +26,14 @@ export async function getSession(): Promise<SessionUser | null> {
     if (!user || typeof user !== 'object' ||
       !('userId' in user) || typeof user.userId !== 'number' ||
       !('username' in user) || typeof user.username !== 'string') return null;
-    return { userId: user.userId, username: user.username };
+    const identity = user as Record<string, unknown>;
+    return {
+      userId: user.userId,
+      username: user.username,
+      roles: strings(identity.roles),
+      permissions: strings(identity.permissions),
+    };
   } catch {
     return null;
   }
-}
+});

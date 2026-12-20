@@ -1,4 +1,4 @@
-import { Injectable, UnauthorizedException } from '@nestjs/common';
+import { BadRequestException, Injectable, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -85,6 +85,13 @@ export class AuthService {
       throw new UnauthorizedException('Invalid credentials');
     }
 
+    const tokens = await this.issueTokens(user);
+    await this.auditAuth(ctx, user.id, 'login');
+    return tokens;
+  }
+
+  /** Stores a fresh refresh token for the user and returns it with a new access token. */
+  private async issueTokens(user: User) {
     const rawRefresh = generateOpaqueRefreshToken();
     await this.refreshRepo.save(
       this.refreshRepo.create({
@@ -93,8 +100,42 @@ export class AuthService {
         expiresAt: this.refreshExpiresAt(),
       }),
     );
-    await this.auditAuth(ctx, user.id, 'login');
     return this.tokenResponse(await this.signAccessToken(user), rawRefresh);
+  }
+
+  /** The signed-in user's own record plus their current roles and permissions. */
+  async profile(userId: number) {
+    const [user, access] = await Promise.all([this.usersService.findOne(userId), this.accessControl.forUser(userId)]);
+    return {
+      id: user.id,
+      publicId: user.publicId,
+      username: user.username,
+      displayname: user.displayname,
+      email: user.email,
+      avatar: user.avatar,
+      userstatus: user.userstatus,
+      createdon: user.createdon,
+      updatedon: user.updatedon,
+      roles: access.roles,
+      permissions: access.permissions,
+    };
+  }
+
+  /**
+   * Changes the signed-in user's password after checking the current one, signs every
+   * other session out, and returns a fresh token pair for this one.
+   */
+  async changePassword(userId: number, currentPassword: string, newPassword: string, ctx: AuditContext = {}) {
+    const user = await this.usersService.findOne(userId);
+    if (!(await bcrypt.compare(currentPassword, user.password))) {
+      throw new BadRequestException('Your current password is incorrect');
+    }
+    if (currentPassword === newPassword) {
+      throw new BadRequestException('Choose a password different from your current one');
+    }
+    await this.usersService.update(userId, { password: newPassword }, ctx);
+    await this.refreshRepo.delete({ userId });
+    return this.issueTokens(user);
   }
 
   async refresh(refreshTokenRaw: string) {

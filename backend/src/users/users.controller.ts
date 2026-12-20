@@ -6,6 +6,7 @@ import {
   Patch,
   Param,
   Delete,
+  Query,
   Req,
   ParseIntPipe,
   HttpCode,
@@ -24,9 +25,10 @@ import {
 import { RequirePermissions } from '../access-control/decorators/require-permissions.decorator';
 import type { Request } from 'express';
 import { auditContext } from '../audits/audit-context';
-import { UsersService } from './users.service';
+import { UsersService, UserPage, UserWithRoles } from './users.service';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
+import { ListUsersQueryDto } from './dto/list-users-query.dto';
 import { User } from './entities/user.entity';
 
 @ApiTags('users')
@@ -45,18 +47,18 @@ export class UsersController {
   }
 
   @Get()
-  @ApiOperation({ summary: 'List all users' })
-  @ApiOkResponse({ type: [User] })
-  findAll(): Promise<User[]> {
-    return this.usersService.findAll();
+  @ApiOperation({ summary: 'List users (paged, searchable) with their role names' })
+  @ApiOkResponse({ description: '{ items, total, page, limit }; each item is a user plus roles: string[]' })
+  findAll(@Query() query: ListUsersQueryDto): Promise<UserPage> {
+    return this.usersService.list(query);
   }
 
   @Get(':id')
   @ApiOperation({ summary: 'Get a single user by ID' })
   @ApiOkResponse({ type: User })
   @ApiNotFoundResponse({ description: 'User not found' })
-  findOne(@Param('id', ParseIntPipe) id: number): Promise<User> {
-    return this.usersService.findOne(id);
+  findOne(@Param('id', ParseIntPipe) id: number): Promise<UserWithRoles> {
+    return this.usersService.findOneWithRoles(id);
   }
 
   @Patch(':id')
