@@ -5,6 +5,8 @@ import {
   ApiOperation,
   ApiTags,
 } from '@nestjs/swagger';
+import type { Request } from 'express';
+import { auditContext } from '../audits/audit-context';
 import { AuthService } from './auth.service';
 import { Public } from './decorators/public.decorator';
 import { LoginDto } from './dto/login.dto';
@@ -20,10 +22,10 @@ export class AuthController {
 
   @Public()
   @Post('login')
-  @ApiOperation({ summary: 'Authenticate with username/password; returns JWT access + opaque refresh token' })
+  @ApiOperation({ summary: 'Authenticate with username/password; returns a JWT access token and an opaque refresh token' })
   @ApiOkResponse({ type: TokensResponseDto })
-  login(@Body() dto: LoginDto): Promise<TokensResponseDto> {
-    return this.auth.login(dto.username, dto.password);
+  login(@Body() dto: LoginDto, @Req() req: Request): Promise<TokensResponseDto> {
+    return this.auth.login(dto.username, dto.password, auditContext(req));
   }
 
   @Public()
@@ -37,14 +39,10 @@ export class AuthController {
   @Post('logout')
   @ApiBearerAuth('access-token')
   @ApiOperation({
-    summary:
-      'Revoke refresh token(s); optional body.refreshToken targets one session, otherwise all sessions for this user',
+    summary: 'Revoke refresh token(s); body.refreshToken targets one session, otherwise all sessions for this user',
   })
-  logout(
-    @Req() req: RequestWithUser,
-    @Body() dto: LogoutBodyDto,
-  ): Promise<{ revoked: boolean }> {
-    return this.auth.logout(req.user.userId, dto.refreshToken);
+  logout(@Req() req: RequestWithUser, @Body() dto: LogoutBodyDto): Promise<{ revoked: boolean }> {
+    return this.auth.logout(req.user.userId, dto.refreshToken, auditContext(req));
   }
 
   @Get('me')
@@ -55,6 +53,7 @@ export class AuthController {
       userId: req.user.userId,
       username: req.user.username,
       roles: req.user.roles,
+      permissions: req.user.permissions,
     };
   }
 }

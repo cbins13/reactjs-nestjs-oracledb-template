@@ -52,21 +52,27 @@ The optional seed runner adds five generated users after initial schema setup.
 
 ## Run locally
 
-In one terminal:
+Both servers restart or reload on code changes. From the repository root, run `npm install` once, install the dependencies in `backend/` and `frontend/`, then start both:
+
+```powershell
+npm run dev
+```
+
+This runs the API (`nest start --watch`, which restarts the whole process when a file in `backend/src` changes) and the Next.js frontend (`next dev`, which hot-reloads the browser) side by side. Changes to `.env` files are not watched, so restart `npm run dev` after editing them.
+
+To run them separately, use one terminal each:
 
 ```powershell
 cd backend
-npm install
 npm run start:dev
 ```
 
-In a second terminal, starting from the repository root:
-
 ```powershell
 cd frontend
-npm install
 npm run dev
 ```
+
+`npm run start:hmr` in `backend/` is the older webpack hot-module-replacement mode. It swaps modules without restarting, and never restarts if a swap fails. These dev servers do not serve the production builds; `npm start` in either folder runs the last build and does not watch files.
 
 Open http://localhost:5173 for the Next.js frontend. With the default ports:
 

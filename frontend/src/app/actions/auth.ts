@@ -3,7 +3,7 @@
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { backendFetch } from '@/lib/backend';
-import { ACCESS_COOKIE, REFRESH_COOKIE } from '@/lib/session';
+import { ACCESS_COOKIE } from '@/lib/session';
 
 export type LoginState = { error: string; username: string };
 
@@ -53,6 +53,5 @@ export async function login(_previous: LoginState, formData: FormData): Promise<
 export async function logout() {
   const cookieStore = await cookies();
   cookieStore.delete(ACCESS_COOKIE);
-  cookieStore.delete(REFRESH_COOKIE);
   redirect('/login');
 }

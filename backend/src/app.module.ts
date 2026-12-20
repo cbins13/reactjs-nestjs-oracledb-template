@@ -8,10 +8,11 @@ import { databaseConfig } from './config/database.config';
 import { DatabaseModule } from './database/database.module';
 import { AuthModule } from './auth/auth.module';
 import { JwtAuthGuard } from './auth/guards/jwt-auth.guard';
+import { AccessControlModule } from './access-control/access-control.module';
+import { PermissionsGuard } from './access-control/guards/permissions.guard';
+import { SettingsModule } from './settings/settings.module';
+import { AuditsModule } from './audits/audits.module';
 import { UsersModule } from './users/users.module';
-import { RolesModule } from './roles/roles.module';
-import { ModuleCategoriesModule } from './module-categories/module-categories.module';
-import { SysModulesModule } from './sys-modules/sys-modules.module';
 
 @Module({
   imports: [
@@ -22,9 +23,9 @@ import { SysModulesModule } from './sys-modules/sys-modules.module';
     TypeOrmModule.forRootAsync({ useFactory: databaseConfig }),
     DatabaseModule,
     UsersModule,
-    RolesModule,
-    ModuleCategoriesModule,
-    SysModulesModule,
+    AccessControlModule,
+    SettingsModule,
+    AuditsModule,
     AuthModule,
   ],
   controllers: [AppController],
@@ -33,6 +34,11 @@ import { SysModulesModule } from './sys-modules/sys-modules.module';
     {
       provide: APP_GUARD,
       useClass: JwtAuthGuard,
+    },
+    // Registered after JwtAuthGuard so request.user is populated.
+    {
+      provide: APP_GUARD,
+      useClass: PermissionsGuard,
     },
   ],
 })

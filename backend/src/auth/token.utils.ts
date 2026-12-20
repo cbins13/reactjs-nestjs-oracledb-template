@@ -1,4 +1,4 @@
-import { createHash, randomBytes, timingSafeEqual } from 'crypto';
+import { createHash, randomBytes } from 'crypto';
 
 export function generateOpaqueRefreshToken(): string {
   return randomBytes(48).toString('base64url');
@@ -6,17 +6,6 @@ export function generateOpaqueRefreshToken(): string {
 
 export function hashRefreshToken(raw: string): string {
   return createHash('sha256').update(raw, 'utf8').digest('hex');
-}
-
-export function timingSafeEqualHex(a: string, b: string): boolean {
-  try {
-    const ba = Buffer.from(a, 'hex');
-    const bb = Buffer.from(b, 'hex');
-    if (ba.length !== bb.length) return false;
-    return timingSafeEqual(ba, bb);
-  } catch {
-    return false;
-  }
 }
 
 /** Parses e.g. 15m, 7d, 24h into milliseconds */

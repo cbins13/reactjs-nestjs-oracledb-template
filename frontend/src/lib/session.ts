@@ -3,7 +3,6 @@ import { cookies } from 'next/headers';
 import { backendFetch } from '@/lib/backend';
 
 export const ACCESS_COOKIE = 'workspace_access';
-export const REFRESH_COOKIE = 'workspace_refresh';
 
 export type SessionUser = { userId: number; username: string };
 

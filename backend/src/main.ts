@@ -30,11 +30,12 @@ async function bootstrap() {
 
   // ── Swagger ───────────────────────────────────────────────
   const swaggerConfig = new DocumentBuilder()
-    .setTitle('React · NestJS · Oracle API')
+    .setTitle('Next.js · NestJS · Oracle API')
     .setDescription(
-      'REST API documentation for the React + NestJS + Oracle XE development stack.\n\n' +
-        '**Entities:** Users · Roles · System Modules · Module Categories\n\n' +
-        'Click **Authorize** and paste a Bearer JWT to access protected routes.',
+      'REST API documentation for the NestJS + Oracle development stack.\n\n' +
+        '**Areas:** Auth · Users · Audits\n\n' +
+        'Sign in with `POST /auth/login`, then click **Authorize** and paste the access token to call protected routes. ' +
+        'Some routes also need a permission (for example `users.manage` or `audits.view`); a missing one returns 403.',
     )
     .setVersion('1.0')
     .addBearerAuth(
@@ -47,10 +48,9 @@ async function bootstrap() {
       'access-token',
     )
     .addTag('health', 'Application liveness check')
-    .addTag('users', 'User accounts and profile management')
-    .addTag('roles', 'Role definitions and user-role assignments')
-    .addTag('module-categories', 'Navigation module categories')
-    .addTag('sys-modules', 'System / navigation modules and role-module permissions')
+    .addTag('auth', 'Sign in, token refresh, sign out and the current identity')
+    .addTag('users', 'User accounts (requires users.manage)')
+    .addTag('audits', 'Audit log of sign-ins and user changes (requires audits.view)')
     .build();
 
   const document = SwaggerModule.createDocument(app, swaggerConfig);

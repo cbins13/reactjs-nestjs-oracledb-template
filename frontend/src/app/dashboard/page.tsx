@@ -32,7 +32,6 @@ export default async function DashboardPage() {
               <BackendHealth />
               <div className="flex flex-wrap gap-4 text-sm font-medium text-primary">
                 <a className="underline underline-offset-4" href="/api/docs" target="_blank" rel="noreferrer">Swagger API Docs</a>
-                <a className="underline underline-offset-4" href="http://localhost:5501/em" target="_blank" rel="noreferrer">Oracle EM Express</a>
               </div>
             </CardContent></Card>
         </div>

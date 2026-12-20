@@ -4,10 +4,7 @@ export class TokensResponseDto {
   @ApiProperty()
   accessToken: string;
 
-  @ApiProperty({
-    description:
-      'Opaque token — store securely; use with /auth/refresh or /auth/logout',
-  })
+  @ApiProperty({ description: 'Opaque token; use with /auth/refresh or /auth/logout' })
   refreshToken: string;
 
   @ApiProperty({ example: 'Bearer', enum: ['Bearer'] })

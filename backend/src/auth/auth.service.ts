@@ -1,26 +1,26 @@
-import {
-  Injectable,
-  UnauthorizedException,
-} from '@nestjs/common';
+import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
 import * as bcrypt from 'bcrypt';
+import { Repository } from 'typeorm';
+import { USER_MODEL_TYPE } from '../access-control/access-control.constants';
+import { AuditContext } from '../audits/audit-context';
+import { AuditsService } from '../audits/audits.service';
+import { AccessControlService } from '../access-control/access-control.service';
 import { TransactionService } from '../database/transaction.service';
+import { User } from '../users/entities/user.entity';
 import { UsersService } from '../users/users.service';
 import { RefreshToken } from './entities/refresh-token.entity';
 import { JwtPayload } from './interfaces/jwt-payload.interface';
-import {
-  generateOpaqueRefreshToken,
-  hashRefreshToken,
-  parseDurationToMs,
-} from './token.utils';
+import { generateOpaqueRefreshToken, hashRefreshToken, parseDurationToMs } from './token.utils';
 
 @Injectable()
 export class AuthService {
   constructor(
     private readonly usersService: UsersService,
+    private readonly accessControl: AccessControlService,
+    private readonly audits: AuditsService,
     private readonly jwtService: JwtService,
     private readonly config: ConfigService,
     @InjectRepository(RefreshToken)
@@ -34,74 +34,74 @@ export class AuthService {
   }
 
   private refreshExpiresAt(): Date {
-    const spec =
-      this.config.get<string>('JWT_REFRESH_EXPIRES_IN') ?? '7d';
+    const spec = this.config.get<string>('JWT_REFRESH_EXPIRES_IN') ?? '7d';
     return new Date(Date.now() + parseDurationToMs(spec));
   }
 
-  private async signAccessToken(payload: JwtPayload): Promise<{ token: string; expiresIn: number }> {
-    const expiresIn = this.accessExpiresSeconds();
-    const token = await this.jwtService.signAsync(payload);
-    return { token, expiresIn };
+  private assertCanSignIn(user: User): void {
+    if (user.archived !== 0) throw new UnauthorizedException('Account archived');
+    if (user.userstatus !== 'ACTIVE') throw new UnauthorizedException('Account inactive');
   }
 
-  async login(username: string, password: string) {
-    const user = await this.usersService.findByUsernameWithRoles(username);
-    if (!user) {
-      throw new UnauthorizedException('Invalid credentials');
-    }
-    if (user.archived !== 0) {
-      throw new UnauthorizedException('Account archived');
-    }
-    if (user.userstatus !== 'ACTIVE') {
-      throw new UnauthorizedException('Account inactive');
-    }
+  private async signAccessToken(user: User): Promise<string> {
+    const { roles, permissions } = await this.accessControl.forUser(user.id);
+    const payload: JwtPayload = { sub: user.id, username: user.username, roles, permissions };
+    return this.jwtService.signAsync(payload);
+  }
 
-    const ok = await bcrypt.compare(password, user.password);
-    if (!ok) {
-      throw new UnauthorizedException('Invalid credentials');
-    }
-
-    const roles = (user.userRoles ?? [])
-      .filter((ur) => ur.role?.status === 'ACTIVE')
-      .map((ur) => ur.role.code);
-
-    const payload: JwtPayload = {
-      sub: user.id,
-      username: user.username,
-      roles,
+  private tokenResponse(accessToken: string, refreshToken: string) {
+    return {
+      accessToken,
+      refreshToken,
+      tokenType: 'Bearer' as const,
+      expiresIn: this.accessExpiresSeconds(),
     };
+  }
 
-    const { token: accessToken, expiresIn } =
-      await this.signAccessToken(payload);
+  private auditAuth(ctx: AuditContext, userId: number, event: string, reason?: string) {
+    return this.audits.log(ctx, {
+      event,
+      auditableType: USER_MODEL_TYPE,
+      auditableId: userId,
+      actorId: userId,
+      newValues: reason ? { reason } : undefined,
+      tags: 'auth',
+    });
+  }
+
+  async login(username: string, password: string, ctx: AuditContext = {}) {
+    // Unknown usernames are not audited: there is no record to attach the event to, and
+    // the attempted name is untrusted input.
+    const user = await this.usersService.findByUsername(username);
+    if (!user) throw new UnauthorizedException('Invalid credentials');
+    try {
+      this.assertCanSignIn(user);
+    } catch (error) {
+      await this.auditAuth(ctx, user.id, 'login_failed', user.archived !== 0 ? 'archived' : 'inactive');
+      throw error;
+    }
+    if (!(await bcrypt.compare(password, user.password))) {
+      await this.auditAuth(ctx, user.id, 'login_failed', 'bad_password');
+      throw new UnauthorizedException('Invalid credentials');
+    }
 
     const rawRefresh = generateOpaqueRefreshToken();
-    const tokenHash = hashRefreshToken(rawRefresh);
-    const expiresAt = this.refreshExpiresAt();
-
     await this.refreshRepo.save(
       this.refreshRepo.create({
         userId: user.id,
-        tokenHash,
-        expiresAt,
+        tokenHash: hashRefreshToken(rawRefresh),
+        expiresAt: this.refreshExpiresAt(),
       }),
     );
-
-    return {
-      accessToken,
-      refreshToken: rawRefresh,
-      tokenType: 'Bearer' as const,
-      expiresIn,
-    };
+    await this.auditAuth(ctx, user.id, 'login');
+    return this.tokenResponse(await this.signAccessToken(user), rawRefresh);
   }
 
   async refresh(refreshTokenRaw: string) {
-    const tokenHash = hashRefreshToken(refreshTokenRaw);
     const row = await this.refreshRepo.findOne({
-      where: { tokenHash },
-      relations: ['user', 'user.userRoles', 'user.userRoles.role'],
+      where: { tokenHash: hashRefreshToken(refreshTokenRaw) },
+      relations: { user: true },
     });
-
     if (!row || row.expiresAt < new Date()) {
       if (row) await this.refreshRepo.remove(row);
       throw new UnauthorizedException('Invalid or expired refresh token');
@@ -113,58 +113,29 @@ export class AuthService {
       throw new UnauthorizedException('Invalid credentials');
     }
 
-    const roles = (user.userRoles ?? [])
-      .filter((ur) => ur.role?.status === 'ACTIVE')
-      .map((ur) => ur.role.code);
-
-    const payload: JwtPayload = {
-      sub: user.id,
-      username: user.username,
-      roles,
-    };
-
-    const { token: accessToken, expiresIn } =
-      await this.signAccessToken(payload);
-
+    const accessToken = await this.signAccessToken(user);
     const rawRefresh = generateOpaqueRefreshToken();
     const newHash = hashRefreshToken(rawRefresh);
     const expiresAt = this.refreshExpiresAt();
 
     // Rotate atomically: consume the old token and store the new one together.
-    // If the old token was already consumed (concurrent/replayed refresh), the
-    // delete affects 0 rows and the request is rejected.
+    // A replayed or concurrent refresh deletes 0 rows and is rejected.
     await this.tx.run(async (manager) => {
       const result = await manager.delete(RefreshToken, { id: row.id });
-      if (!result.affected) {
-        throw new UnauthorizedException('Invalid or expired refresh token');
-      }
-      await manager.save(
-        manager.create(RefreshToken, {
-          userId: user.id,
-          tokenHash: newHash,
-          expiresAt,
-        }),
-      );
+      if (!result.affected) throw new UnauthorizedException('Invalid or expired refresh token');
+      await manager.save(manager.create(RefreshToken, { userId: user.id, tokenHash: newHash, expiresAt }));
     });
 
-    return {
-      accessToken,
-      refreshToken: rawRefresh,
-      tokenType: 'Bearer' as const,
-      expiresIn,
-    };
+    return this.tokenResponse(accessToken, rawRefresh);
   }
 
-  async logout(userId: number, refreshTokenRaw?: string) {
+  async logout(userId: number, refreshTokenRaw?: string, ctx: AuditContext = {}) {
     if (refreshTokenRaw) {
-      const tokenHash = hashRefreshToken(refreshTokenRaw);
-      const row = await this.refreshRepo.findOne({
-        where: { userId, tokenHash },
-      });
-      if (row) await this.refreshRepo.remove(row);
-      return { revoked: true };
+      await this.refreshRepo.delete({ userId, tokenHash: hashRefreshToken(refreshTokenRaw) });
+    } else {
+      await this.refreshRepo.delete({ userId });
     }
-    await this.refreshRepo.delete({ userId });
+    await this.auditAuth(ctx, userId, 'logout', refreshTokenRaw ? 'one_session' : 'all_sessions');
     return { revoked: true };
   }
 }
