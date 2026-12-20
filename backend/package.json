@@ -20,7 +20,27 @@
     "migration:revert": "npm run typeorm -- -d src/config/data-source.ts migration:revert",
     "migration:show": "npm run typeorm -- -d src/config/data-source.ts migration:show",
     "db:setup": "ts-node -r tsconfig-paths/register src/database/setup.ts",
-    "seed:run": "ts-node -r tsconfig-paths/register src/database/seeders/main.seeder.ts"
+    "seed:run": "ts-node -r tsconfig-paths/register src/database/seeders/main.seeder.ts",
+    "test": "jest",
+    "test:watch": "jest --watch"
+  },
+  "jest": {
+    "rootDir": "src",
+    "testRegex": ".*\\.spec\\.ts$",
+    "moduleFileExtensions": [
+      "js",
+      "json",
+      "ts"
+    ],
+    "transform": {
+      "^.+\\.ts$": [
+        "ts-jest",
+        {
+          "tsconfig": "<rootDir>/../tsconfig.jest.json"
+        }
+      ]
+    },
+    "testEnvironment": "node"
   },
   "dependencies": {
     "@nestjs/common": "^11.0.7",
@@ -46,12 +66,16 @@
     "@faker-js/faker": "^9.8.0",
     "@nestjs/cli": "^11.0.5",
     "@nestjs/schematics": "^11.0.3",
+    "@nestjs/testing": "^11.2.14",
     "@types/bcrypt": "^5.0.2",
     "@types/express": "^5.0.1",
+    "@types/jest": "^30.0.0",
     "@types/node": "^22.13.10",
     "@types/passport-jwt": "^4.0.1",
+    "jest": "^30.5.2",
     "prettier": "^3.5.3",
     "run-script-webpack-plugin": "^0.2.0",
+    "ts-jest": "^29.4.15",
     "ts-loader": "^9.5.1",
     "ts-node": "^10.9.2",
     "typescript": "^5.8.2",
