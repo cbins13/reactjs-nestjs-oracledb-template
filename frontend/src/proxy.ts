@@ -36,7 +36,7 @@ function toLogin(request: NextRequest) {
 }
 
 /**
- * Guards /admin. The access cookie expires with the access token, so when it is gone but a
+ * Guards workspace routes. The access cookie expires with the access token, so when it is gone but a
  * refresh cookie remains we renew both here, where cookies can be written, and pass the new
  * values on so the page being rendered already sees them.
  */
@@ -56,4 +56,12 @@ export async function proxy(request: NextRequest) {
   return response;
 }
 
-export const config = { matcher: ['/admin/:path*'] };
+export const config = {
+  matcher: [
+    '/admin/:path*',
+    '/health-services-unit/admin/:path*',
+    '/health-services-unit/doctors-list/:path*',
+    '/health-services-unit/reports/:path*',
+    '/health-services-unit/content-admin/:path*',
+  ],
+};

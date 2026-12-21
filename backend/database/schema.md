@@ -180,3 +180,137 @@ erDiagram
 - The [AddEmployeePermissions](../src/database/migrations/1797984000000-AddEmployeePermissions.ts) migration seeds permissions `employees.view`, `employees.create`, `employees.update` and `employees.delete`, all granted to `super-admin`, and the roles `employee-viewer` (`employees.view`) and `employee-admin` (all four).
 
 The four steps planned from the template are applied; step 5 is not part of the template. The music tables in the template are not part of this schema.
+
+## Health Services Unit
+
+[CreateHsuQueueConfiguration](../src/database/migrations/1798156800000-CreateHsuQueueConfiguration.ts) defines the initial configuration for the shared ticket counter, consultation limits, and display. [CreateHsuQueueTickets](../src/database/migrations/1798243200000-CreateHsuQueueTickets.ts) creates the operational ticket table.
+
+[CreateHsuStaffDirectory](../src/database/migrations/1798416000000-CreateHsuStaffDirectory.ts) creates the initially empty doctor and nurse directory and seeds the HSU admin view, edit, and directory view permissions.
+
+```mermaid
+erDiagram
+    CLINIC_QUEUE_TICKETS {
+        NUMBER ID PK "Identity"
+        VARCHAR2(20) TICKET "BYTE, NOT NULL, display code"
+        TIMESTAMP(6) DATETIME "NOT NULL, supplied by issuance"
+        VARCHAR2(20) USER_TYPE "BYTE, NOT NULL"
+        VARCHAR2(30) QUEUE_TYPE "BYTE, NOT NULL"
+        VARCHAR2(10) STATUS "BYTE, nullable, default WAITING"
+        VARCHAR2(100) DOCTOR_NAME "BYTE, nullable assignment snapshot"
+        VARCHAR2(20) DOCTOR_TYPE "BYTE, nullable assignment snapshot"
+        VARCHAR2(20) PRIORITY "BYTE, nullable for normal tickets"
+        TIMESTAMP(6) VOIDED_AT "Nullable"
+        VARCHAR2(100) VOIDED_BY "BYTE, nullable actor snapshot"
+    }
+    CLINIC_QUEUE_TICKET_CURRENT {
+        NUMBER ID PK "Identity starting at 2"
+        NUMBER CURRENT_COUNT "NOT NULL, default 0"
+        VARCHAR2(10) QUEUE_STATUS "BYTE, NOT NULL, default ACTIVE, ACTIVE or INACTIVE"
+        DATE LAST_RESET_DATE "Nullable, default SYSDATE"
+        DATE CREATED_DATE "Nullable, default SYSDATE"
+        DATE UPDATED_DATE "Nullable, default SYSDATE"
+    }
+    CLINIC_QUEUE_CONSULT_LIMIT {
+        NUMBER ID PK "Identity starting at 2"
+        NUMBER AM_LIMIT "NOT NULL, default 20, 0 to 999"
+        NUMBER PM_LIMIT "NOT NULL, default 20, 0 to 999"
+        TIMESTAMP(6) UPDATED_AT "NOT NULL, default SYSTIMESTAMP"
+    }
+    CLINIC_QUEUE_DISPLAY {
+        NUMBER ID PK "Identity starting at 2"
+        VARCHAR2(10) SELECTED "NOT NULL, default IMAGE, IMAGE or VIDEO"
+        NUMBER(1) IS_VIDEO_MUTED "NOT NULL, default 0, 0 or 1"
+        NUMBER(1) IS_QUEUE_SOUND_ENABLED "NOT NULL, default 0, 0 or 1"
+        TIMESTAMP(6) UPDATED_AT "NOT NULL, default CURRENT_TIMESTAMP"
+    }
+    CLINIC_DOCTORS_LIST {
+        NUMBER ID PK "Identity"
+        VARCHAR2(100) LAST_NAME "BYTE, NOT NULL"
+        VARCHAR2(100) FIRST_NAME "BYTE, NOT NULL"
+        VARCHAR2(10) MIDDLE_INITIAL "BYTE, nullable"
+        VARCHAR2(50) SPECIALIZATION "BYTE, NOT NULL"
+    }
+```
+
+- These tables have no foreign keys. The three configuration tables are used as singletons by convention. Tickets retain assignment and void actor snapshots.
+- Assignment accepts PHYSICIAN, DENTIST, HSU HEAD, and NURSE and stores a name and specialization snapshot on the ticket.
+- The configuration migration seeds ID 1 in each configuration table. The counter starts at 1 and is active. Both consultation limits start at 20. The display starts in image mode with video audio unmuted. A retry preserves the existing row at ID 1.
+- Resets use LAST_RESET_DATE as the receipt version. When the Oracle clock has not advanced beyond the stored version, the reset moves it forward by one second so rapid resets invalidate earlier receipts.
+- The counter's before-update trigger sets `UPDATED_DATE` to `SYSDATE`. The consultation limits trigger sets `UPDATED_AT` to `SYSTIMESTAMP` before updates.
+- The ticket migration leaves the ticket table empty. `CHK_STATUS` allows `WAITING`, `SERVING`, `COMPLETED`, and `VOIDED`. `CHK_CQ_TICKETS_PRIORITY` allows `URGENT` and `EMERGENCY`. Both columns also accept null.
+- Ticket identity is the numeric `ID`. `TICKET` is a display code, and the table has no uniqueness constraint on it. Issuance will supply `DATETIME` from the database clock.
+
+### HSU viewing media
+
+[CreateHsuViewingMedia](../src/database/migrations/1798502400000-CreateHsuViewingMedia.ts) creates these initially empty tables. All columns are required. Primary keys are identity NUMBERs. String lengths use byte semantics and timestamps are TIMESTAMP(6).
+
+```mermaid
+erDiagram
+    CLINICQUEUE_HERO_IMAGES ||--o{ CQ_HERO_PL_ITEMS : "image"
+    CQ_HERO_PLS ||--o{ CQ_HERO_PL_ITEMS : "playlist"
+    CLINIC_QUEUE_VIDEOS ||--o{ CQ_VIDEO_PLS_ITEMS : "video"
+    CLINIC_QUEUE_VIDEO_PLS ||--o{ CQ_VIDEO_PLS_ITEMS : "playlist"
+    CLINICQUEUE_HERO_IMAGES {
+        NUMBER IMAGE_ID PK
+        VARCHAR2(255) IMAGE_NAME
+        VARCHAR2(100) MIME_TYPE
+        BLOB IMAGE_BLOB
+        TIMESTAMP UPLOAD_TIME
+    }
+    CQ_HERO_PLS {
+        NUMBER PLAYLIST_ID PK
+        VARCHAR2(255) PLAYLIST_NAME
+        NUMBER(1) IS_ACTIVE
+        TIMESTAMP CREATED_AT
+        TIMESTAMP UPDATED_AT
+    }
+    CQ_HERO_PL_ITEMS {
+        NUMBER ITEM_ID PK
+        NUMBER PLAYLIST_ID FK
+        NUMBER IMAGE_ID FK
+        NUMBER DISPLAY_ORDER
+        NUMBER(1) IS_ACTIVE
+        TIMESTAMP UPDATED_AT
+    }
+    CLINICQUEUE_MARQUEE_ITEMS {
+        NUMBER ITEM_ID PK
+        VARCHAR2(500) TEXT
+        NUMBER DISPLAY_ORDER
+        NUMBER(1) IS_ACTIVE
+        TIMESTAMP UPDATED_AT
+    }
+    CLINIC_QUEUE_VIDEOS {
+        NUMBER VIDEO_ID PK
+        VARCHAR2(255) VIDEO_NAME UK
+        VARCHAR2(255) FILE_NAME UK
+        VARCHAR2(500) VIDEO_URL UK
+        VARCHAR2(150) MIME_TYPE
+        NUMBER(19) FILE_SIZE
+        NUMBER(1) IS_ACTIVE
+        TIMESTAMP CREATED_AT
+        TIMESTAMP UPDATED_AT
+    }
+    CLINIC_QUEUE_VIDEO_PLS {
+        NUMBER PLAYLIST_ID PK
+        VARCHAR2(255) PLAYLIST_NAME UK
+        NUMBER(1) IS_ACTIVE
+        TIMESTAMP CREATED_AT
+        TIMESTAMP UPDATED_AT
+    }
+    CQ_VIDEO_PLS_ITEMS {
+        NUMBER ITEM_ID PK
+        NUMBER PLAYLIST_ID FK
+        NUMBER VIDEO_ID FK
+        NUMBER DISPLAY_ORDER
+        NUMBER(1) IS_ACTIVE
+        TIMESTAMP UPDATED_AT
+    }
+```
+
+- Image and announcement timestamps default to SYSTIMESTAMP. Video timestamps default to CURRENT_TIMESTAMP, and video triggers refresh UPDATED_AT on updates.
+- Playlist activity defaults to 0. Video, membership, and announcement activity defaults to 1. Only video tables enforce a 0/1 activity check.
+- Image playlist, image membership, and announcement indexes support active-item reads. The newest active image playlist wins if more than one is active.
+- A function-based unique index permits at most one active video playlist. Video memberships enforce deferrable uniqueness on (PLAYLIST_ID, VIDEO_ID) and (PLAYLIST_ID, DISPLAY_ORDER).
+- Video files are served from HSU_VIDEO_DIR. The video table stores metadata and the image table stores image bytes.
+
+[AddHsuWorkspacePermissions](../src/database/migrations/1798588800000-AddHsuWorkspacePermissions.ts) seeds Assignment and Reports view, directory create/edit/delete, and Content Admin management. Assignment mutations continue to use HSU Admin edit and directory view permissions.

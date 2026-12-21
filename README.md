@@ -37,6 +37,8 @@ await this.tx.run(async (manager) => {
 
 See the [Oracle schema diagram](backend/database/schema.md) for tables, columns, keys, and relationships.
 
+For the HSU rollout, use the [read-only preflight and device rehearsal](backend/database/hsu-rehearsal.md).
+
 For an empty application schema:
 
 1. Have an administrator create the application user on the intended Oracle service. Review `backend/database/setup/01_grant_privileges.sql`, replace `dev` with your application username, and apply the required grants.

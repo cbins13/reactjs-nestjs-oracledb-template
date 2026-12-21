@@ -20,6 +20,7 @@
     "migration:revert": "npm run typeorm -- -d src/config/data-source.ts migration:revert",
     "migration:show": "npm run typeorm -- -d src/config/data-source.ts migration:show",
     "db:setup": "ts-node -r tsconfig-paths/register src/database/setup.ts",
+    "hsu:preflight": "ts-node -r tsconfig-paths/register src/database/hsu-preflight.ts",
     "seed:run": "ts-node -r tsconfig-paths/register src/database/seeders/main.seeder.ts",
     "seed:employees": "ts-node -r tsconfig-paths/register src/database/seed-employees.ts",
     "test": "jest",

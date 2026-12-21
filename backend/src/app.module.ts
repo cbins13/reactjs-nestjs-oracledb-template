@@ -14,6 +14,7 @@ import { SettingsModule } from './settings/settings.module';
 import { AuditsModule } from './audits/audits.module';
 import { UsersModule } from './users/users.module';
 import { EmployeesModule } from './employees/employees.module';
+import { HealthServicesUnitModule } from './health-services-unit/health-services-unit.module';
 
 @Module({
   imports: [
@@ -25,6 +26,7 @@ import { EmployeesModule } from './employees/employees.module';
     DatabaseModule,
     UsersModule,
     EmployeesModule,
+    HealthServicesUnitModule,
     AccessControlModule,
     SettingsModule,
     AuditsModule,
