@@ -86,37 +86,35 @@ function Priority({ priority }: { priority: BoardTicket['priority'] }) {
 function Serving({ rows }: { rows: BoardTicket[] }) {
   return (
     <section
-      className="min-w-0 rounded-xl border bg-card"
+      className="min-w-0"
       aria-labelledby="now-serving"
     >
-      <div className="rounded-t-xl bg-primary px-4 py-3 text-primary-foreground">
-        <h2 id="now-serving" className="text-lg font-semibold">
-          Now Serving
-        </h2>
-      </div>
+      <h2 id="now-serving" className="mb-2 text-lg font-bold tracking-tight">
+        NOW SERVING
+      </h2>
       <ScrollingList
         label="Now serving tickets"
         focusable={rows.length > 0}
-        className="max-h-[25rem] divide-y overflow-y-auto overscroll-contain outline-offset-[-2px] focus-visible:outline-2"
+        className="h-[25rem] overflow-y-auto overscroll-contain border-y border-border/70 bg-card outline-offset-[-2px] focus-visible:outline-2"
       >
         {rows.map((row) => (
           <li
             key={row.id}
-            className="flex min-h-20 flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-2"
+            className="flex h-20 flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b border-border/60 px-4 py-2"
           >
             <div className="flex min-w-0 flex-col items-start gap-0.5">
-              <span className="break-all font-mono text-2xl font-bold tracking-tight text-primary sm:text-3xl">
+              <span className="break-all font-mono text-2xl font-bold tracking-tight sm:text-3xl">
                 {row.ticket}
               </span>
               <Priority priority={row.priority} />
             </div>
-            <p className="max-w-full break-words text-sm font-medium">
+            <p className="max-w-[55%] break-words text-right text-sm font-semibold">
               {assignmentLabel(row)}
             </p>
           </li>
         ))}
         {rows.length === 0 && (
-          <li className="p-4 text-sm text-muted-foreground">
+          <li className="h-20 px-4 py-3 text-sm text-muted-foreground">
             No tickets are being served.
           </li>
         )}
@@ -133,21 +131,21 @@ function WaitingColumn({
   rows: BoardTicket[];
 }) {
   return (
-    <div className="min-w-0 rounded-lg border bg-card">
-      <h3 className="border-b bg-muted/50 px-3 py-2 text-sm font-semibold">
+    <div className="min-w-0">
+      <h3 className="pb-2 text-center text-[0.65rem] font-bold uppercase tracking-[0.24em] text-muted-foreground">
         {label}
       </h3>
       <ScrollingList
         label={`${label} waiting tickets`}
         focusable={rows.length > 0}
-        className="max-h-52 divide-y overflow-y-auto overscroll-contain outline-offset-[-2px] focus-visible:outline-2"
+        className="h-60 overflow-y-auto overscroll-contain px-2 outline-offset-[-2px] focus-visible:outline-2"
       >
         {rows.map((row) => (
           <li
             key={row.id}
-            className="flex min-h-10 flex-wrap items-center justify-between gap-x-2 gap-y-0.5 px-3 py-1.5"
+            className="mb-1 flex h-9 items-center justify-center gap-2 rounded-full bg-[#ff7417] px-3 py-1 text-[#171b20] shadow-sm"
           >
-            <span className="min-w-0 break-all font-mono text-lg font-semibold">
+            <span className="min-w-0 break-all font-mono text-lg font-bold tracking-tight">
               {row.ticket}
             </span>
             <Priority priority={row.priority} />
@@ -256,21 +254,38 @@ export function QueueBoard() {
   }, [queueSoundEnabled]);
 
   return (
-    <main className="mx-auto min-h-svh max-w-[112rem] px-4 py-5 sm:px-7 sm:py-7">
-      <header className="mb-5 flex flex-wrap items-center justify-between gap-4 border-b pb-4">
+    <main className="min-h-svh overflow-hidden bg-background">
+      <header className="flex h-[4.25rem] items-center gap-4 border-b bg-card px-5 sm:px-7">
         <div className="flex items-center gap-3">
-          <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-primary text-primary-foreground">
-            <HeartPulse aria-hidden="true" className="size-6" />
+          <span className="grid size-11 shrink-0 place-items-center rounded-full border-2 border-primary/60 bg-card text-primary">
+            <HeartPulse aria-hidden="true" className="size-7" />
           </span>
-          <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">
-            {FACILITY}
-          </h1>
+          <div>
+            <p className="text-[0.58rem] font-semibold tracking-[0.18em] text-primary">
+              SAINT LOUIS UNIVERSITY
+            </p>
+            <h1 className="text-base font-bold tracking-tight sm:text-xl">
+              {FACILITY}
+            </h1>
+          </div>
         </div>
         <BoardClock />
       </header>
 
-      <div className="grid items-start gap-5 lg:grid-cols-[1.1fr_1fr]">
-        <div className="min-w-0 space-y-4">
+      <div className="grid h-10 grid-cols-3 items-center overflow-hidden border-b bg-card text-[0.7rem] font-semibold text-muted-foreground sm:text-sm">
+        <p className="truncate border-r px-4 py-2 text-center">
+          The HSU is open from 7:30 A.M. to 5:30 P.M. Monday to Saturday
+        </p>
+        <p className="truncate border-r px-4 py-2 text-center">
+          Please be reminded to wear your face mask whenever entering the clinic.
+        </p>
+        <p className="truncate px-4 py-2 text-center">
+          The Health Services Unit is open from 7:30 A.M. to 5:30 P.M.
+        </p>
+      </div>
+
+      <div className="grid h-[calc(100svh-6.5rem)] grid-cols-1 items-stretch lg:grid-cols-[44%_56%]">
+        <div className="min-w-0 px-4 py-3 sm:px-5">
           {queue.error && (
             <p
               role="status"
@@ -287,11 +302,17 @@ export function QueueBoard() {
             </p>
           )}
           <Serving rows={board.serving} />
-          <section aria-labelledby="waiting" className="space-y-2">
-            <h2 id="waiting" className="text-lg font-semibold">
-              Waiting
+          <section aria-labelledby="waiting" className="mt-3">
+            <h2 id="waiting" className="mb-1 text-lg font-bold tracking-tight">
+              WAITING
+              {Object.values(board.waiting).reduce((total, rows) => total + rows.length, 0) >
+                6 && (
+                <span className="ml-2 text-base text-[#ef9ac1]">
+                  +{Object.values(board.waiting).reduce((total, rows) => total + rows.length, 0) - 6}
+                </span>
+              )}
             </h2>
-            <div className="grid grid-cols-3 gap-2 sm:gap-3">
+            <div className="grid grid-cols-3 divide-x divide-border/60">
               {WAITING_COLUMNS.map((label) => (
                 <WaitingColumn
                   key={label}
@@ -302,48 +323,30 @@ export function QueueBoard() {
             </div>
           </section>
         </div>
-        <div className="min-w-0 space-y-3">
+        <div className="relative min-w-0 bg-[#3e7aa8] p-3 text-white lg:p-4">
           {ticketMode ? (
             <TicketKiosk onReturnToMedia={() => setTicketMode(false)} />
           ) : (
             <>
-              <BoardMedia
-                config={config}
-                images={images.data ?? []}
-                videos={videos}
-              />
-              <Button
-                type="button"
-                className="h-11 w-full text-base"
-                onClick={() => setTicketMode(true)}
-              >
-                <Ticket aria-hidden="true" /> Get a queue ticket
-              </Button>
+              <div className="relative h-full overflow-hidden rounded-lg">
+                <BoardMedia
+                  config={config}
+                  images={images.data ?? []}
+                  videos={videos}
+                />
+                <Button
+                  type="button"
+                  variant="secondary"
+                  className="absolute bottom-4 right-4 h-11 px-5 text-base shadow-lg"
+                  onClick={() => setTicketMode(true)}
+                >
+                  <Ticket aria-hidden="true" /> Get a queue ticket
+                </Button>
+              </div>
             </>
           )}
         </div>
       </div>
-      {Boolean(announcements.data?.length) && (
-        <section
-          className="mt-5 space-y-2 rounded-xl border bg-card px-4 py-3"
-          aria-labelledby="announcements"
-        >
-          <h2 id="announcements" className="text-sm font-semibold">
-            Announcements
-          </h2>
-          <ScrollingList
-            label="Announcements"
-            ordered={false}
-            className="flex max-h-36 flex-wrap gap-x-6 gap-y-2 overflow-y-auto text-sm outline-offset-4 focus-visible:outline-2"
-          >
-            {announcements.data?.map(({ itemId, text }) => (
-              <li className="max-w-full break-words" key={itemId}>
-                {text}
-              </li>
-            ))}
-          </ScrollingList>
-        </section>
-      )}
     </main>
   );
 }

@@ -225,7 +225,7 @@ export function BoardMedia({
   return (
     <section
       aria-label="Clinic media"
-      className="overflow-hidden rounded-xl border bg-card"
+      className="h-full overflow-hidden rounded-xl border bg-card"
     >
       {config?.selected === 'VIDEO' && videos.length ? (
         <VideoPlaylist

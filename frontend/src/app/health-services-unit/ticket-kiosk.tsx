@@ -185,7 +185,7 @@ export function TicketKiosk({
     <Container
       className={
         embedded
-          ? 'w-full'
+          ? 'h-full w-full overflow-y-auto rounded-lg bg-[#3e7aa8] px-3 py-3 text-white'
           : 'mx-auto min-h-svh w-full max-w-3xl px-5 py-8 sm:px-10 sm:py-14'
       }
     >
@@ -215,7 +215,7 @@ export function TicketKiosk({
       <section
         className={
           embedded
-            ? 'rounded-2xl border border-border bg-card p-4 lg:p-5'
+            ? 'rounded-xl p-2 text-white lg:p-3'
             : 'rounded-2xl border border-border bg-card p-5 shadow-sm sm:p-9'
         }
       >
@@ -333,7 +333,11 @@ export function TicketKiosk({
             <h1
               ref={heading}
               tabIndex={-1}
-              className="text-3xl font-semibold tracking-tight outline-none sm:text-4xl"
+              className={
+                embedded
+                  ? 'text-center text-xl font-bold tracking-tight outline-none sm:text-2xl'
+                  : 'text-3xl font-semibold tracking-tight outline-none sm:text-4xl'
+              }
             >
               {pending ? 'Confirm your ticket' : 'Get a queue ticket'}
             </h1>
@@ -356,11 +360,11 @@ export function TicketKiosk({
               </div>
             ) : (
               <>
-                <p className="mt-2 text-muted-foreground">
+                <p className={embedded ? 'mt-2 text-center text-sm font-medium text-white/90' : 'mt-2 text-muted-foreground'}>
                   Choose your patient type and the service you need.
                 </p>
                 <fieldset disabled={!canChoose} className="mt-7">
-                  <legend className="mb-3 text-sm font-semibold">
+                  <legend className={embedded ? 'mb-3 w-full text-center text-base font-bold' : 'mb-3 text-sm font-semibold'}>
                     Patient type
                   </legend>
                   <div className="grid grid-cols-2 gap-3">
@@ -369,7 +373,11 @@ export function TicketKiosk({
                       return (
                         <label
                           key={type}
-                          className="flex min-h-14 cursor-pointer items-center gap-3 rounded-lg border px-3 font-medium has-checked:border-primary has-checked:bg-accent has-focus-visible:ring-2 has-focus-visible:ring-ring has-disabled:cursor-default sm:px-4"
+                          className={
+                            embedded
+                              ? 'flex min-h-24 cursor-pointer items-center justify-center rounded-md bg-card px-3 text-lg font-bold text-[#1f4e86] has-checked:ring-4 has-checked:ring-white has-focus-visible:ring-2 has-focus-visible:ring-white has-disabled:cursor-default'
+                              : 'flex min-h-14 cursor-pointer items-center gap-3 rounded-lg border px-3 font-medium has-checked:border-primary has-checked:bg-accent has-focus-visible:ring-2 has-focus-visible:ring-ring has-disabled:cursor-default sm:px-4'
+                          }
                         >
                           <input
                             className="sr-only"
@@ -381,7 +389,11 @@ export function TicketKiosk({
                           />
                           <Icon
                             aria-hidden="true"
-                            className="size-5 shrink-0 text-primary"
+                            className={
+                              embedded
+                                ? 'hidden'
+                                : 'size-5 shrink-0 text-primary'
+                            }
                           />
                           {type}
                         </label>
@@ -390,14 +402,18 @@ export function TicketKiosk({
                   </div>
                 </fieldset>
                 <fieldset disabled={!canChoose} className="mt-6">
-                  <legend className="mb-3 text-sm font-semibold">
+                  <legend className={embedded ? 'mb-3 w-full text-center text-base font-bold' : 'mb-3 text-sm font-semibold'}>
                     Service
                   </legend>
-                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                  <div className={embedded ? 'grid grid-cols-2 gap-2' : 'grid grid-cols-2 gap-3 sm:grid-cols-3'}>
                     {PURPOSES.map((purpose) => (
                       <label
                         key={purpose}
-                        className="flex min-h-14 cursor-pointer items-center rounded-lg border px-3 text-sm font-medium has-checked:border-primary has-checked:bg-accent has-focus-visible:ring-2 has-focus-visible:ring-ring has-disabled:cursor-default has-disabled:opacity-60 sm:px-4"
+                        className={
+                          embedded
+                            ? 'flex min-h-20 cursor-pointer items-center justify-center rounded-md bg-card px-3 text-center text-base font-bold text-[#1f4e86] has-checked:ring-4 has-checked:ring-white has-focus-visible:ring-2 has-focus-visible:ring-white has-disabled:cursor-default has-disabled:opacity-60'
+                            : 'flex min-h-14 cursor-pointer items-center rounded-lg border px-3 text-sm font-medium has-checked:border-primary has-checked:bg-accent has-focus-visible:ring-2 has-focus-visible:ring-ring has-disabled:cursor-default has-disabled:opacity-60 sm:px-4'
+                        }
                       >
                         <input
                           className="sr-only"
