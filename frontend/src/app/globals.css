@@ -201,3 +201,35 @@ html.theme-transition, html.theme-transition *, html.theme-transition *::before,
   /* A loading indicator must keep moving, just gently. */
   [data-slot="spinner"] { animation-duration: 1.6s !important; animation-iteration-count: infinite !important; }
 }
+
+@keyframes board-marquee {
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+@keyframes board-loop-y {
+  to {
+    transform: translateY(-50%);
+  }
+}
+
+.board-marquee {
+  animation: board-marquee linear infinite;
+}
+
+.board-loop-y {
+  animation: board-loop-y linear infinite;
+}
+
+.board-loop-viewport:hover .board-loop-y,
+.board-loop-viewport:focus-within .board-loop-y {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .board-marquee,
+  .board-loop-y {
+    animation: none;
+  }
+}

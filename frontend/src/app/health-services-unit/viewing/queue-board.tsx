@@ -1,7 +1,14 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { HeartPulse, Ticket } from 'lucide-react';
+import {
+  Fragment,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
+import { ArrowRight, HeartPulse, Ticket } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { FACILITY } from '../print-ticket';
 import { TicketKiosk } from '../ticket-kiosk';
@@ -15,19 +22,21 @@ import {
   type BoardTicket,
 } from './board-model';
 import { useBoardPoll } from './use-board-poll';
-import { ScrollingList } from './scrolling-list';
+import { LoopingList } from './scrolling-list';
 
 const QUEUE_INTERVAL = 15_000;
 const CONTENT_INTERVAL = 120_000;
 const EMPTY: BoardTicket[] = [];
+const WAITING_VISIBLE = 5;
 const clockFormat = new Intl.DateTimeFormat('en-PH', {
-  timeStyle: 'short',
+  timeStyle: 'medium',
   timeZone: 'Asia/Manila',
 });
 const dateFormat = new Intl.DateTimeFormat('en-PH', {
   weekday: 'long',
   month: 'long',
   day: 'numeric',
+  year: 'numeric',
   timeZone: 'Asia/Manila',
 });
 
@@ -40,19 +49,101 @@ function BoardClock() {
     return () => clearInterval(timer);
   }, []);
   return (
-    <div className="ml-auto min-w-28 text-right">
+    <div className="ml-auto min-w-40 text-right leading-tight">
+      <p className="text-lg font-bold tracking-tight">{FACILITY}</p>
+      <p className="min-h-5 text-sm text-muted-foreground">
+        {now && dateFormat.format(now)}
+      </p>
       {now && (
         <time
           dateTime={now.toISOString()}
-          className="block text-2xl font-semibold tabular-nums"
+          className="block font-mono text-sm font-bold tabular-nums"
         >
           {clockFormat.format(now)}
         </time>
       )}
-      <p className="min-h-5 text-sm text-muted-foreground">
-        {now && dateFormat.format(now)}
-      </p>
     </div>
+  );
+}
+
+const MARQUEE_PIXELS_PER_SECOND = 60;
+
+function Marquee({ items }: { items: string[] }) {
+  const viewport = useRef<HTMLDivElement>(null);
+  const group = useRef<HTMLUListElement>(null);
+  const [seconds, setSeconds] = useState<number | null>(null);
+  const signature = items.join('\n');
+
+  // The announcements stay still while they fit. Once they are wider than the
+  // strip, a second copy follows the first so the loop has no gap.
+  useEffect(() => {
+    const frame = viewport.current;
+    const single = group.current;
+    if (!frame || !single) {
+      setSeconds(null);
+      return;
+    }
+    const measure = () => {
+      const unit = single.scrollWidth;
+      setSeconds(
+        unit > frame.clientWidth
+          ? Math.max(10, Math.round(unit / MARQUEE_PIXELS_PER_SECOND))
+          : null,
+      );
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(frame);
+    observer.observe(single);
+    return () => observer.disconnect();
+  }, [signature]);
+
+  const messages = (hidden: boolean, ref?: React.Ref<HTMLUListElement>) => (
+    <ul
+      ref={ref}
+      aria-hidden={hidden || undefined}
+      className={`flex shrink-0 items-center ${hidden ? 'motion-reduce:hidden' : ''}`}
+    >
+      {items.map((text, index) => (
+        <li
+          key={index}
+          className="shrink-0 whitespace-nowrap px-10 text-lg font-bold"
+        >
+          {text}
+        </li>
+      ))}
+    </ul>
+  );
+
+  return (
+    <section
+      aria-labelledby="announcements"
+      className="flex h-11 items-stretch overflow-hidden border-b bg-card"
+    >
+      <h2
+        id="announcements"
+        className="flex shrink-0 items-center border-r px-4 text-sm font-bold uppercase tracking-wide"
+      >
+        Announcements
+      </h2>
+      <div ref={viewport} className="relative min-w-0 flex-1 overflow-hidden">
+        {items.length === 0 ? (
+          <p className="flex h-full items-center px-4 text-sm text-muted-foreground">
+            No announcements.
+          </p>
+        ) : (
+          <div
+            className={`absolute inset-y-0 left-0 flex w-max items-center ${seconds !== null ? 'board-marquee' : ''}`}
+            style={
+              seconds !== null ? { animationDuration: `${seconds}s` } : undefined
+            }
+          >
+            {messages(false, group)}
+            {seconds !== null && messages(true)}
+          </div>
+        )}
+      </div>
+    </section>
   );
 }
 
@@ -72,11 +163,22 @@ function playChime(context: AudioContext) {
   });
 }
 
-function Priority({ priority }: { priority: BoardTicket['priority'] }) {
+function Priority({
+  priority,
+  onPrimary = false,
+}: {
+  priority: BoardTicket['priority'];
+  onPrimary?: boolean;
+}) {
   if (!priority) return null;
+  const tone = onPrimary
+    ? 'border-primary-foreground/50 text-primary-foreground'
+    : priority === 'EMERGENCY'
+      ? 'border-destructive/40 text-destructive'
+      : 'border-primary/30 text-primary';
   return (
     <span
-      className={`inline-flex w-fit rounded border px-1.5 py-0.5 text-[0.65rem] font-semibold tracking-wide ${priority === 'EMERGENCY' ? 'border-destructive/40 text-destructive' : 'border-primary/30 text-primary'}`}
+      className={`inline-flex w-fit rounded border px-1.5 py-0.5 text-[0.65rem] font-semibold tracking-wide ${tone}`}
     >
       {priority}
     </span>
@@ -86,39 +188,46 @@ function Priority({ priority }: { priority: BoardTicket['priority'] }) {
 function Serving({ rows }: { rows: BoardTicket[] }) {
   return (
     <section
-      className="min-w-0"
+      className="min-w-0 rounded-lg border bg-card px-3 pb-2 pt-3"
       aria-labelledby="now-serving"
     >
-      <h2 id="now-serving" className="mb-2 text-lg font-bold tracking-tight">
+      <h2 id="now-serving" className="mb-2 text-xl font-bold tracking-tight">
         NOW SERVING
       </h2>
-      <ScrollingList
+      <LoopingList
         label="Now serving tickets"
-        focusable={rows.length > 0}
-        className="h-[25rem] overflow-y-auto overscroll-contain border-y border-border/70 bg-card outline-offset-[-2px] focus-visible:outline-2"
+        className="h-[16.6rem]"
+        listClassName="flex flex-col gap-[5px] pb-[5px]"
       >
-        {rows.map((row) => (
-          <li
-            key={row.id}
-            className="flex h-20 flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b border-border/60 px-4 py-2"
-          >
-            <div className="flex min-w-0 flex-col items-start gap-0.5">
-              <span className="break-all font-mono text-2xl font-bold tracking-tight sm:text-3xl">
-                {row.ticket}
-              </span>
-              <Priority priority={row.priority} />
-            </div>
-            <p className="max-w-[55%] break-words text-right text-sm font-semibold">
-              {assignmentLabel(row)}
-            </p>
-          </li>
-        ))}
+        {rows.map((row) => {
+          const label = assignmentLabel(row);
+          return (
+            <li
+              key={row.id}
+              className="grid h-12 shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-3 rounded-md border bg-muted/60 px-3"
+            >
+              <div className="flex min-w-0 items-center gap-2">
+                <span className="break-all font-mono text-2xl font-bold tracking-tight">
+                  {row.ticket}
+                </span>
+                <Priority priority={row.priority} />
+              </div>
+              <ArrowRight
+                aria-hidden="true"
+                className="size-5 text-muted-foreground"
+              />
+              <p className="min-w-0 break-words text-right text-sm font-semibold leading-tight">
+                {label === '—' ? '–' : label}
+              </p>
+            </li>
+          );
+        })}
         {rows.length === 0 && (
-          <li className="h-20 px-4 py-3 text-sm text-muted-foreground">
+          <li className="flex h-12 items-center px-3 text-sm text-muted-foreground">
             No tickets are being served.
           </li>
         )}
-      </ScrollingList>
+      </LoopingList>
     </section>
   );
 }
@@ -131,30 +240,32 @@ function WaitingColumn({
   rows: BoardTicket[];
 }) {
   return (
-    <div className="min-w-0">
-      <h3 className="pb-2 text-center text-[0.65rem] font-bold uppercase tracking-[0.24em] text-muted-foreground">
+    <div className="flex min-h-0 min-w-0 flex-col">
+      <h3 className="pb-2 text-center text-[0.65rem] font-bold uppercase tracking-[0.2em] text-muted-foreground">
         {label}
       </h3>
-      <ScrollingList
+      <LoopingList
         label={`${label} waiting tickets`}
-        focusable={rows.length > 0}
-        className="h-60 overflow-y-auto overscroll-contain px-2 outline-offset-[-2px] focus-visible:outline-2"
+        className="min-h-0 flex-1"
+        listClassName="flex flex-col gap-1.5 pb-1.5"
       >
         {rows.map((row) => (
           <li
             key={row.id}
-            className="mb-1 flex h-9 items-center justify-center gap-2 rounded-full bg-[#ff7417] px-3 py-1 text-[#171b20] shadow-sm"
+            className="mx-auto flex h-12 w-fit min-w-[8.5rem] shrink-0 items-center justify-center gap-2 rounded-full bg-primary px-4 text-primary-foreground"
           >
-            <span className="min-w-0 break-all font-mono text-lg font-bold tracking-tight">
+            <span className="min-w-0 break-all font-mono text-[1.7rem] font-bold leading-none tracking-tight">
               {row.ticket}
             </span>
-            <Priority priority={row.priority} />
+            <Priority priority={row.priority} onPrimary />
           </li>
         ))}
         {rows.length === 0 && (
-          <li className="p-3 text-xs text-muted-foreground">No tickets</li>
+          <li className="p-3 text-center text-xs text-muted-foreground">
+            No tickets
+          </li>
         )}
-      </ScrollingList>
+      </LoopingList>
     </div>
   );
 }
@@ -253,39 +364,38 @@ export function QueueBoard() {
     };
   }, [queueSoundEnabled]);
 
+  const hiddenWaiting = WAITING_COLUMNS.reduce(
+    (total, label) =>
+      total + Math.max(0, board.waiting[label].length - WAITING_VISIBLE),
+    0,
+  );
+  const marqueeItems = (announcements.data ?? [])
+    .map(({ text }) => text.trim())
+    .filter(Boolean);
+
   return (
-    <main className="min-h-svh overflow-hidden bg-background">
-      <header className="flex h-[4.25rem] items-center gap-4 border-b bg-card px-5 sm:px-7">
+    <main className="flex min-h-svh flex-col bg-muted/40 lg:h-svh lg:overflow-hidden">
+      <header className="flex h-16 shrink-0 items-center gap-4 border-b bg-card px-5">
         <div className="flex items-center gap-3">
           <span className="grid size-11 shrink-0 place-items-center rounded-full border-2 border-primary/60 bg-card text-primary">
             <HeartPulse aria-hidden="true" className="size-7" />
           </span>
-          <div>
-            <p className="text-[0.58rem] font-semibold tracking-[0.18em] text-primary">
+          <div className="leading-tight">
+            <p className="font-serif text-sm font-semibold tracking-[0.14em] text-[#1f4e86]">
               SAINT LOUIS UNIVERSITY
             </p>
-            <h1 className="text-base font-bold tracking-tight sm:text-xl">
-              {FACILITY}
-            </h1>
+            <p className="text-[0.5rem] text-muted-foreground">
+              Baguio City, Philippines
+            </p>
           </div>
         </div>
         <BoardClock />
       </header>
 
-      <div className="grid h-10 grid-cols-3 items-center overflow-hidden border-b bg-card text-[0.7rem] font-semibold text-muted-foreground sm:text-sm">
-        <p className="truncate border-r px-4 py-2 text-center">
-          The HSU is open from 7:30 A.M. to 5:30 P.M. Monday to Saturday
-        </p>
-        <p className="truncate border-r px-4 py-2 text-center">
-          Please be reminded to wear your face mask whenever entering the clinic.
-        </p>
-        <p className="truncate px-4 py-2 text-center">
-          The Health Services Unit is open from 7:30 A.M. to 5:30 P.M.
-        </p>
-      </div>
+      <Marquee items={marqueeItems} />
 
-      <div className="grid h-[calc(100svh-6.5rem)] grid-cols-1 items-stretch lg:grid-cols-[44%_56%]">
-        <div className="min-w-0 px-4 py-3 sm:px-5">
+      <div className="grid min-h-0 flex-1 grid-cols-1 gap-2 p-2 lg:grid-cols-[45%_1fr]">
+        <div className="flex min-h-0 min-w-0 flex-col gap-2">
           {queue.error && (
             <p
               role="status"
@@ -302,17 +412,19 @@ export function QueueBoard() {
             </p>
           )}
           <Serving rows={board.serving} />
-          <section aria-labelledby="waiting" className="mt-3">
-            <h2 id="waiting" className="mb-1 text-lg font-bold tracking-tight">
+          <section
+            aria-labelledby="waiting"
+            className="flex min-h-72 min-w-0 flex-1 flex-col rounded-lg border bg-card px-3 pb-2 pt-3"
+          >
+            <h2 id="waiting" className="mb-1 text-xl font-bold tracking-tight">
               WAITING
-              {Object.values(board.waiting).reduce((total, rows) => total + rows.length, 0) >
-                6 && (
-                <span className="ml-2 text-base text-[#ef9ac1]">
-                  +{Object.values(board.waiting).reduce((total, rows) => total + rows.length, 0) - 6}
+              {hiddenWaiting > 0 && (
+                <span className="ml-2 text-lg text-primary">
+                  +{hiddenWaiting}
                 </span>
               )}
             </h2>
-            <div className="grid grid-cols-3 divide-x divide-border/60">
+            <div className="grid min-h-0 flex-1 grid-cols-3 divide-x divide-border">
               {WAITING_COLUMNS.map((label) => (
                 <WaitingColumn
                   key={label}
@@ -323,27 +435,28 @@ export function QueueBoard() {
             </div>
           </section>
         </div>
-        <div className="relative min-w-0 bg-[#3e7aa8] p-3 text-white lg:p-4">
+        <div className="relative min-h-[28rem] min-w-0 overflow-hidden rounded-lg border bg-card p-3">
           {ticketMode ? (
-            <TicketKiosk onReturnToMedia={() => setTicketMode(false)} />
+            <TicketKiosk
+              onReturnToMedia={() => setTicketMode(false)}
+              returnLabel={videoSelected ? 'Video' : 'Images'}
+            />
           ) : (
-            <>
-              <div className="relative h-full overflow-hidden rounded-lg">
-                <BoardMedia
-                  config={config}
-                  images={images.data ?? []}
-                  videos={videos}
-                />
-                <Button
-                  type="button"
-                  variant="secondary"
-                  className="absolute bottom-4 right-4 h-11 px-5 text-base shadow-lg"
-                  onClick={() => setTicketMode(true)}
-                >
-                  <Ticket aria-hidden="true" /> Get a queue ticket
-                </Button>
-              </div>
-            </>
+            <div className="relative h-full overflow-hidden rounded-md">
+              <BoardMedia
+                config={config}
+                images={images.data ?? []}
+                videos={videos}
+              />
+              <Button
+                type="button"
+                variant="secondary"
+                className="absolute bottom-4 right-4 h-11 px-5 text-base shadow-lg"
+                onClick={() => setTicketMode(true)}
+              >
+                <Ticket aria-hidden="true" /> Get a queue ticket
+              </Button>
+            </div>
           )}
         </div>
       </div>

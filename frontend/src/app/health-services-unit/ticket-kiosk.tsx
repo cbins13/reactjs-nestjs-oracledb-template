@@ -4,10 +4,15 @@ import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 're
 import {
   ArrowRight,
   BriefcaseBusiness,
+  CalendarCheck,
   CircleCheck,
+  ClipboardCheck,
   GraduationCap,
   HeartPulse,
   Printer,
+  Smile,
+  Stethoscope,
+  Syringe,
   Ticket,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -31,10 +36,18 @@ import {
 
 const CHECK_INTERVAL = 15_000;
 const patientIcons = { Student: GraduationCap, Employee: BriefcaseBusiness };
+const purposeIcons = {
+  Consultation: Stethoscope,
+  'Follow-up': CalendarCheck,
+  'Physical Exam': ClipboardCheck,
+  Vaccine: Syringe,
+  Dental: Smile,
+};
 
 export function TicketKiosk({
   onReturnToMedia,
-}: { onReturnToMedia?: () => void } = {}) {
+  returnLabel = 'Return to media',
+}: { onReturnToMedia?: () => void; returnLabel?: string } = {}) {
   const embedded = Boolean(onReturnToMedia);
   const [userType, setUserType] = useState<Selection['userType'] | ''>('');
   const [queueType, setQueueType] = useState<Selection['queueType'] | ''>('');
@@ -185,7 +198,7 @@ export function TicketKiosk({
     <Container
       className={
         embedded
-          ? 'h-full w-full overflow-y-auto rounded-lg bg-[#3e7aa8] px-3 py-3 text-white'
+          ? 'h-full w-full overflow-y-auto'
           : 'mx-auto min-h-svh w-full max-w-3xl px-5 py-8 sm:px-10 sm:py-14'
       }
     >
@@ -200,7 +213,7 @@ export function TicketKiosk({
                 onReturnToMedia?.();
             }}
           >
-            Return to media
+            {returnLabel}
           </Button>
         </div>
       ) : (
@@ -215,7 +228,7 @@ export function TicketKiosk({
       <section
         className={
           embedded
-            ? 'rounded-xl p-2 text-white lg:p-3'
+            ? 'p-2 lg:p-3'
             : 'rounded-2xl border border-border bg-card p-5 shadow-sm sm:p-9'
         }
       >
@@ -335,11 +348,15 @@ export function TicketKiosk({
               tabIndex={-1}
               className={
                 embedded
-                  ? 'text-center text-xl font-bold tracking-tight outline-none sm:text-2xl'
+                  ? 'text-center text-xl font-bold tracking-tight outline-none'
                   : 'text-3xl font-semibold tracking-tight outline-none sm:text-4xl'
               }
             >
-              {pending ? 'Confirm your ticket' : 'Get a queue ticket'}
+              {pending
+                ? 'Confirm your ticket'
+                : embedded
+                  ? 'Welcome! TAP on the screen to choose the BEST option below:'
+                  : 'Get a queue ticket'}
             </h1>
             {pending ? (
               <div className="mt-5 rounded-xl border p-4">
@@ -360,12 +377,14 @@ export function TicketKiosk({
               </div>
             ) : (
               <>
-                <p className={embedded ? 'mt-2 text-center text-sm font-medium text-white/90' : 'mt-2 text-muted-foreground'}>
-                  Choose your patient type and the service you need.
-                </p>
-                <fieldset disabled={!canChoose} className="mt-7">
-                  <legend className={embedded ? 'mb-3 w-full text-center text-base font-bold' : 'mb-3 text-sm font-semibold'}>
-                    Patient type
+                {!embedded && (
+                  <p className="mt-2 text-muted-foreground">
+                    Choose your patient type and the service you need.
+                  </p>
+                )}
+                <fieldset disabled={!canChoose} className={embedded ? 'mt-3' : 'mt-7'}>
+                  <legend className={embedded ? 'mb-2 w-full text-center text-xl font-bold' : 'mb-3 text-sm font-semibold'}>
+                    {embedded ? 'Choose your identity:' : 'Patient type'}
                   </legend>
                   <div className="grid grid-cols-2 gap-3">
                     {PATIENT_TYPES.map((type) => {
@@ -375,7 +394,7 @@ export function TicketKiosk({
                           key={type}
                           className={
                             embedded
-                              ? 'flex min-h-24 cursor-pointer items-center justify-center rounded-md bg-card px-3 text-lg font-bold text-[#1f4e86] has-checked:ring-4 has-checked:ring-white has-focus-visible:ring-2 has-focus-visible:ring-white has-disabled:cursor-default'
+                              ? 'flex min-h-[8.5rem] cursor-pointer flex-col items-center justify-center gap-2 rounded-lg border px-3 text-xl font-bold has-checked:border-primary has-checked:bg-accent has-focus-visible:ring-2 has-focus-visible:ring-ring has-disabled:cursor-default'
                               : 'flex min-h-14 cursor-pointer items-center gap-3 rounded-lg border px-3 font-medium has-checked:border-primary has-checked:bg-accent has-focus-visible:ring-2 has-focus-visible:ring-ring has-disabled:cursor-default sm:px-4'
                           }
                         >
@@ -391,28 +410,35 @@ export function TicketKiosk({
                             aria-hidden="true"
                             className={
                               embedded
-                                ? 'hidden'
+                                ? 'size-9 shrink-0 text-primary'
                                 : 'size-5 shrink-0 text-primary'
                             }
                           />
                           {type}
+                          {embedded && (
+                            <span className="text-xs font-semibold">
+                              {type[0]}
+                            </span>
+                          )}
                         </label>
                       );
                     })}
                   </div>
                 </fieldset>
-                <fieldset disabled={!canChoose} className="mt-6">
-                  <legend className={embedded ? 'mb-3 w-full text-center text-base font-bold' : 'mb-3 text-sm font-semibold'}>
-                    Service
+                <fieldset disabled={!canChoose} className={embedded ? 'mt-3' : 'mt-6'}>
+                  <legend className={embedded ? 'mb-2 w-full text-center text-xl font-bold' : 'mb-3 text-sm font-semibold'}>
+                    {embedded ? 'Choose your reason:' : 'Service'}
                   </legend>
                   <div className={embedded ? 'grid grid-cols-2 gap-2' : 'grid grid-cols-2 gap-3 sm:grid-cols-3'}>
-                    {PURPOSES.map((purpose) => (
+                    {PURPOSES.map((purpose) => {
+                      const Icon = purposeIcons[purpose];
+                      return (
                       <label
                         key={purpose}
                         className={
                           embedded
-                            ? 'flex min-h-20 cursor-pointer items-center justify-center rounded-md bg-card px-3 text-center text-base font-bold text-[#1f4e86] has-checked:ring-4 has-checked:ring-white has-focus-visible:ring-2 has-focus-visible:ring-white has-disabled:cursor-default has-disabled:opacity-60'
-                            : 'flex min-h-14 cursor-pointer items-center rounded-lg border px-3 text-sm font-medium has-checked:border-primary has-checked:bg-accent has-focus-visible:ring-2 has-focus-visible:ring-ring has-disabled:cursor-default has-disabled:opacity-60 sm:px-4'
+                            ? 'flex min-h-[5.5rem] cursor-pointer flex-col items-center justify-center gap-1 rounded-lg border px-3 text-center text-lg font-bold has-checked:border-primary has-checked:bg-accent has-focus-visible:ring-2 has-focus-visible:ring-ring has-disabled:cursor-default has-disabled:opacity-60'
+                            : 'flex min-h-14 cursor-pointer items-center gap-3 rounded-lg border px-3 text-sm font-medium has-checked:border-primary has-checked:bg-accent has-focus-visible:ring-2 has-focus-visible:ring-ring has-disabled:cursor-default has-disabled:opacity-60 sm:px-4'
                         }
                       >
                         <input
@@ -431,9 +457,23 @@ export function TicketKiosk({
                               : undefined
                           }
                         />
+                        <Icon
+                          aria-hidden="true"
+                          className={
+                            embedded
+                              ? 'size-6 shrink-0 text-primary'
+                              : 'size-5 shrink-0 text-primary'
+                          }
+                        />
                         {purpose}
+                        {embedded && (
+                          <span className="text-xs font-semibold">
+                            {purpose[0]}
+                          </span>
+                        )}
                       </label>
-                    ))}
+                      );
+                    })}
                   </div>
                   {sessionFull && (
                     <p
@@ -458,7 +498,11 @@ export function TicketKiosk({
             )}
             <Button
               type="submit"
-              className="mt-6 h-12 w-full justify-between px-4 text-base"
+              className={
+                embedded
+                  ? 'mx-auto mt-4 flex h-11 w-56 justify-center px-4 text-base'
+                  : 'mt-6 h-12 w-full justify-between px-4 text-base'
+              }
               disabled={
                 phase === 'working' ||
                 printing ||

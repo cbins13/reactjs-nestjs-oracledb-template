@@ -1,69 +1,76 @@
 'use client';
 
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 
-const TICK_MS = 100;
-const PIXELS_PER_TICK = 3;
-const END_PAUSE_MS = 2_000;
+const PIXELS_PER_SECOND = 30;
 
-export function ScrollingList({
+/**
+ * A fixed-height list that stays still while every row fits. Once the rows
+ * exceed the available height it loops them seamlessly (a second copy follows
+ * the first) and fades only the top edge, where rows leave the view.
+ *
+ * Give the list its row spacing with `gap-*` plus the same `pb-*` so the loop
+ * distance, which is the height of one copy, includes the trailing gap.
+ */
+export function LoopingList({
   label,
   className,
+  listClassName,
   children,
-  ordered = true,
-  focusable = true,
 }: {
   label: string;
   className: string;
+  listClassName: string;
   children: ReactNode;
-  ordered?: boolean;
-  focusable?: boolean;
 }) {
-  const list = useRef<HTMLElement | null>(null);
+  const viewport = useRef<HTMLDivElement>(null);
+  const list = useRef<HTMLOListElement>(null);
+  const [seconds, setSeconds] = useState<number | null>(null);
 
   useEffect(() => {
-    const element = list.current;
-    if (!element || !focusable) return;
-    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
-    let pauseUntil = Date.now() + END_PAUSE_MS;
-    let atEnd = false;
-    const timer = window.setInterval(() => {
-      if (
-        reduced.matches ||
-        document.hidden ||
-        element.matches(':hover, :focus-within')
-      )
-        return;
-      const end = element.scrollHeight - element.clientHeight;
-      if (end <= 0 || Date.now() < pauseUntil) return;
-      if (element.scrollTop >= end - 1) {
-        if (!atEnd) {
-          atEnd = true;
-          pauseUntil = Date.now() + END_PAUSE_MS;
-        } else {
-          atEnd = false;
-          element.scrollTop = 0;
-          pauseUntil = Date.now() + END_PAUSE_MS;
-        }
-      } else {
-        atEnd = false;
-        element.scrollTop += PIXELS_PER_TICK;
-      }
-    }, TICK_MS);
-    return () => window.clearInterval(timer);
-  }, [focusable]);
+    const frame = viewport.current;
+    const single = list.current;
+    if (!frame || !single) return;
+    const measure = () => {
+      const height = single.offsetHeight;
+      setSeconds(
+        height > frame.clientHeight
+          ? Math.max(8, Math.round(height / PIXELS_PER_SECOND))
+          : null,
+      );
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(frame);
+    observer.observe(single);
+    return () => observer.disconnect();
+  }, []);
 
-  const List = ordered ? 'ol' : 'ul';
+  const running = seconds !== null;
   return (
-    <List
-      ref={(element) => {
-        list.current = element;
-      }}
-      aria-label={label}
-      tabIndex={focusable ? 0 : undefined}
-      className={className}
+    <div
+      ref={viewport}
+      tabIndex={running ? 0 : undefined}
+      role={running ? 'group' : undefined}
+      aria-label={running ? label : undefined}
+      className={`board-loop-viewport overflow-hidden outline-offset-[-2px] focus-visible:outline-2 motion-reduce:overflow-y-auto ${running ? '[mask-image:linear-gradient(to_bottom,transparent,black_14%)] motion-reduce:[mask-image:none]' : ''} ${className}`}
     >
-      {children}
-    </List>
+      <div
+        className={running ? 'board-loop-y' : undefined}
+        style={running ? { animationDuration: `${seconds}s` } : undefined}
+      >
+        <ol ref={list} aria-label={running ? undefined : label} className={listClassName}>
+          {children}
+        </ol>
+        {running && (
+          <ol
+            aria-hidden="true"
+            className={`${listClassName} motion-reduce:hidden`}
+          >
+            {children}
+          </ol>
+        )}
+      </div>
+    </div>
   );
 }
