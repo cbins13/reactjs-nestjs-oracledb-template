@@ -8,7 +8,27 @@ import {
   type FormEvent,
 } from 'react';
 import { PageHeader } from '@/components/admin/page-header';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Icon } from '@/components/ui/icon';
+import { toast, Toaster } from '@/components/ui/toaster';
+import {
+  AfternoonIcon,
+  CompleteIcon,
+  MorningIcon,
+  PauseIcon,
+  QueueActiveIcon,
+  QueuePausedIcon,
+  RefreshIcon,
+  ResetIcon,
+  SaveIcon,
+  ServeIcon,
+  ServingIcon,
+  TicketIcon,
+  VoidIcon,
+  WaitingIcon,
+  type LucideIcon,
+} from '@/lib/icons';
 import {
   Dialog,
   DialogContent,
@@ -59,8 +79,8 @@ export function QueueAdmin({
   const [loadError, setLoadError] = useState('');
   const [accessLost, setAccessLost] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+  const [updatedAt, setUpdatedAt] = useState<Date>();
   const [busy, setBusy] = useState(false);
-  const [notice, setNotice] = useState<{ text: string; error?: boolean }>();
   const [limits, setLimits] = useState<{ am: string; pm: string }>();
   const [confirmation, setConfirmation] = useState<Confirmation>();
   const refreshRequest = useRef<AbortController | null>(null);
@@ -134,6 +154,7 @@ export function QueueAdmin({
         setLoadError(
           failures.length ? `Could not refresh ${failures.join(', ')}.` : '',
         );
+        setUpdatedAt(new Date());
       } catch {
         if (!controller.signal.aborted)
           setLoadError(
@@ -166,14 +187,12 @@ export function QueueAdmin({
     if (mutation.current) return false;
     mutation.current = true;
     setBusy(true);
-    setNotice(undefined);
     try {
       return await work();
     } catch {
-      setNotice({
-        text: 'The request could not be confirmed. Refresh the queue and try again.',
-        error: true,
-      });
+      toast.error(
+        'The request could not be confirmed. Refresh the queue and try again.',
+      );
       return false;
     } finally {
       mutation.current = false;
@@ -184,11 +203,8 @@ export function QueueAdmin({
   function run(command: QueueCommand) {
     return withMutation(async () => {
       const result = await executeQueueCommand(command);
-      setNotice(
-        result.ok
-          ? { text: result.message }
-          : { text: result.error, error: true },
-      );
+      if (result.ok) toast.success(result.message);
+      else toast.error(result.error);
       if (result.ok) {
         if (command.kind === 'limits') setLimits(undefined);
         await refresh(true);
@@ -218,11 +234,11 @@ export function QueueAdmin({
     return withMutation(async () => {
       const result = await previewBulkVoid();
       if (!result.ok) {
-        setNotice({ text: result.error, error: true });
+        toast.error(result.error);
       } else if (result.data.tickets.length === 0) {
-        setNotice({
-          text: 'No waiting normal tickets from an ended session are eligible.',
-        });
+        toast.success(
+          'No waiting normal tickets from an ended session are eligible.',
+        );
       } else {
         setConfirmation({
           title: 'Void unserved tickets?',
@@ -274,13 +290,32 @@ export function QueueAdmin({
         title="Admin"
         description="Manage the Health Services Unit queue."
         actions={
-          <Button
-            variant="outline"
-            disabled={refreshing}
-            onClick={() => void refresh(true)}
-          >
-            {refreshing ? 'Refreshing…' : 'Refresh'}
-          </Button>
+          <div className="flex items-center gap-3">
+            {updatedAt && (
+              <span className="flex items-center gap-1.5 text-sm text-muted-foreground">
+                <Icon icon={WaitingIcon} size="sm" />
+                Updated{' '}
+                <time dateTime={updatedAt.toISOString()}>
+                  {updatedAt.toLocaleTimeString([], {
+                    hour: 'numeric',
+                    minute: '2-digit',
+                    second: '2-digit',
+                  })}
+                </time>
+              </span>
+            )}
+            <Button
+              variant="outline"
+              disabled={refreshing}
+              onClick={() => void refresh(true)}
+            >
+              <Icon
+                icon={RefreshIcon}
+                className={refreshing ? 'animate-spin' : undefined}
+              />
+              {refreshing ? 'Refreshing…' : 'Refresh'}
+            </Button>
+          </div>
         }
       />
       {loadError && (
@@ -291,50 +326,89 @@ export function QueueAdmin({
           {loadError}
         </p>
       )}
-      {notice && (
-        <p
-          role={notice.error ? 'alert' : 'status'}
-          className={`break-words rounded-lg border bg-card p-3 text-sm ${notice.error ? 'text-destructive' : ''}`}
-        >
-          {notice.text}
-        </p>
-      )}
       {!accessLost && (
         <>
+          {canAssign && staff?.length === 0 && (
+            <p className="text-sm text-muted-foreground">
+              The staff directory has no assignable entries.
+            </p>
+          )}
+          {tickets ? (
+            <QueueTable
+              tickets={tickets}
+              staff={staff ?? []}
+              canEdit={canEdit}
+              canAssign={canAssign}
+              busy={busy}
+              run={run}
+              confirmTicket={confirmTicket}
+            />
+          ) : (
+            refreshing && (
+              <p role="status" className="text-sm text-muted-foreground">
+                Loading today’s tickets…
+              </p>
+            )
+          )}
+          <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_22rem]">
           <section
             aria-label="Queue totals"
-            className="grid grid-cols-2 gap-3 md:grid-cols-4"
+            className="grid grid-cols-2 content-start gap-3 lg:col-start-2 lg:row-start-1"
           >
-            {[
-              ['Waiting', totals.WAITING],
-              ['Serving', totals.SERVING],
-              ['Completed', totals.COMPLETED],
-              ['Total today', tickets?.length],
-            ].map(([label, count]) => (
+            {(
+              [
+                [WaitingIcon, 'Waiting', tickets && totals.WAITING],
+                [ServingIcon, 'Serving', tickets && totals.SERVING],
+                [CompleteIcon, 'Completed', tickets && totals.COMPLETED],
+                [TicketIcon, 'Total today', tickets?.length],
+                [
+                  MorningIcon,
+                  stats?.am.full ? 'AM consultations · Full' : 'AM consultations',
+                  stats && `${stats.am.count} / ${stats.am.limit}`,
+                ],
+                [
+                  AfternoonIcon,
+                  stats?.pm.full ? 'PM consultations · Full' : 'PM consultations',
+                  stats && `${stats.pm.count} / ${stats.pm.limit}`,
+                ],
+              ] as [LucideIcon, string, number | string | undefined][]
+            ).map(([icon, label, count]) => (
               <div key={label} className="rounded-xl border bg-card p-4">
-                <p className="text-sm text-muted-foreground">{label}</p>
+                <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
+                  <Icon icon={icon} size="sm" />
+                  {label}
+                </p>
                 <p className="mt-1 text-2xl font-semibold tabular-nums">
-                  {tickets ? count : '—'}
+                  {count ?? '—'}
                 </p>
               </div>
             ))}
           </section>
-
-          <div className="grid gap-3 lg:grid-cols-2">
+            <div className="space-y-3 lg:col-start-1 lg:row-start-1">
             <section className="space-y-3 rounded-xl border bg-card p-4">
               <h2 className="text-base font-semibold">Queue availability</h2>
-              <p className="text-sm text-muted-foreground">
+              <p className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+                {status && (
+                  <Badge variant="outline">
+                    <Icon
+                      icon={
+                        status === 'ACTIVE' ? QueueActiveIcon : QueuePausedIcon
+                      }
+                    />
+                    {status === 'ACTIVE' ? 'Active' : 'Paused'}
+                  </Badge>
+                )}
                 {status
                   ? status === 'ACTIVE'
-                    ? 'Public issuance is active.'
-                    : 'Public issuance is paused.'
+                    ? 'Queue is accepting new tickets.'
+                    : 'Queue is not accepting new tickets.'
                   : 'Queue status unavailable.'}
               </p>
               <div className="flex flex-wrap gap-2">
                 {canEdit && (
                   <>
                     <Button
-                      variant="outline"
+                      variant={status === 'INACTIVE' ? 'default' : 'destructive'}
                       disabled={busy || !status}
                       onClick={() =>
                         status &&
@@ -344,6 +418,9 @@ export function QueueAdmin({
                         })
                       }
                     >
+                      <Icon
+                        icon={status === 'INACTIVE' ? ServeIcon : PauseIcon}
+                      />
                       {status === 'INACTIVE' ? 'Resume queue' : 'Pause queue'}
                     </Button>
                     <Button
@@ -358,6 +435,7 @@ export function QueueAdmin({
                         })
                       }
                     >
+                      <Icon icon={ResetIcon} />
                       Reset Queue
                     </Button>
                     <Button
@@ -365,20 +443,21 @@ export function QueueAdmin({
                       disabled={busy || !tickets}
                       onClick={() => void bulkPreview()}
                     >
+                      <Icon icon={VoidIcon} />
                       Void Unserved Tickets
                     </Button>
                   </>
                 )}
-                {canIssuePriority && (
-                  <PriorityTicket
-                    onSaved={(ticket) => {
-                      setNotice({ text: `Priority ticket ${ticket} saved.` });
-                      void refresh(true);
-                    }}
-                  />
-                )}
               </div>
             </section>
+          {canIssuePriority && (
+            <PriorityTicket
+              onSaved={(ticket) => {
+                toast.success(`Priority ticket ${ticket} saved.`);
+                void refresh(true);
+              }}
+            />
+          )}
             <section className="space-y-3 rounded-xl border bg-card p-4">
               <h2 className="text-base font-semibold">Consultation limits</h2>
               {stats && !stats.configured && (
@@ -392,11 +471,13 @@ export function QueueAdmin({
               >
                 {(['am', 'pm'] as const).map((session) => (
                   <label key={session} className="grid gap-1 text-sm">
-                    <span>
-                      {session.toUpperCase()} ·{' '}
-                      {stats
-                        ? `${stats[session].count} / ${stats[session].limit} issued`
-                        : 'Unavailable'}
+                    <span className="flex items-center gap-1.5">
+                      <Icon
+                        icon={session === 'am' ? MorningIcon : AfternoonIcon}
+                        size="sm"
+                      />
+                      {session.toUpperCase()} limit
+                      {!stats && ' · Unavailable'}
                     </span>
                     <Input
                       className="w-24"
@@ -424,37 +505,18 @@ export function QueueAdmin({
                       busy || !limits || !validLimits || !stats?.configured
                     }
                   >
+                    <Icon icon={SaveIcon} />
                     Save limits
                   </Button>
                 )}
               </form>
             </section>
+            </div>
           </div>
-          {canAssign && staff?.length === 0 && (
-            <p className="text-sm text-muted-foreground">
-              The staff directory has no assignable entries.
-            </p>
-          )}
-          {tickets ? (
-            <QueueTable
-              tickets={tickets}
-              staff={staff ?? []}
-              canEdit={canEdit}
-              canAssign={canAssign}
-              busy={busy}
-              run={run}
-              confirmTicket={confirmTicket}
-            />
-          ) : (
-            refreshing && (
-              <p role="status" className="text-sm text-muted-foreground">
-                Loading today’s tickets…
-              </p>
-            )
-          )}
         </>
       )}
 
+      <Toaster />
       <Dialog
         open={Boolean(confirmation)}
         onOpenChange={(open) => {

@@ -1,9 +1,13 @@
 'use client';
 
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Combobox } from '@/components/ui/combobox';
 import { NativeSelect } from '@/components/ui/native-select';
+import { Tooltip } from '@/components/ui/tooltip';
+import { Icon } from '@/components/ui/icon';
 import {
   Table,
   TableBody,
@@ -12,6 +16,25 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
+import {
+  ChevronLeftIcon,
+  ChevronRightIcon,
+  CompleteIcon,
+  EditIcon,
+  EmergencyIcon,
+  RestoreIcon,
+  ReturnIcon,
+  SaveIcon,
+  SearchIcon,
+  ServeIcon,
+  ServingIcon,
+  SortAscIcon,
+  SortDescIcon,
+  UrgentIcon,
+  VoidIcon,
+  WaitingIcon,
+  type LucideIcon,
+} from '@/lib/icons';
 import type { QueueCommand, QueueTicket, Staff } from './queue-types';
 
 const SORTS = [
@@ -39,8 +62,29 @@ const STATUS_LABEL = {
   COMPLETED: 'Completed',
   VOIDED: 'Voided',
 };
+const STATUS_ICON: Record<keyof typeof STATUS_LABEL, LucideIcon> = {
+  WAITING: WaitingIcon,
+  SERVING: ServingIcon,
+  COMPLETED: CompleteIcon,
+  VOIDED: VoidIcon,
+};
+const PRIORITY_ICON = { URGENT: UrgentIcon, EMERGENCY: EmergencyIcon };
+const PRIORITY_LABEL = { URGENT: 'Urgent', EMERGENCY: 'Emergency' };
+const staffLabel = (person: Staff) =>
+  `${person.name} · ${person.specialization}`;
+const STATUS_ORDER = ['WAITING', 'SERVING', 'COMPLETED', 'VOIDED'] as const;
+const PRIORITY_ORDER = { EMERGENCY: 0, URGENT: 1 };
+const statusOf = (row: QueueTicket) => row.status ?? 'WAITING';
+const priorityRank = (row: QueueTicket) =>
+  row.priority ? PRIORITY_ORDER[row.priority] : 2;
+
+/** "20:41" from the stored local timestamp, shown as "8:41 PM". */
+function clockTime(datetime: string) {
+  const hours = Number(datetime.slice(11, 13));
+  return `${hours % 12 || 12}:${datetime.slice(14, 16)} ${hours < 12 ? 'AM' : 'PM'}`;
+}
 const numericCode = new Intl.Collator('en', { numeric: true });
-const PAGE_SIZE = 15;
+const PAGE_SIZES = [15, 25, 50, 100];
 
 type Props = {
   tickets: QueueTicket[];
@@ -59,8 +103,41 @@ function compare(a: QueueTicket, b: QueueTicket, field: Sort) {
       b.ticket.match(/\d+$/)?.[0] ?? '',
     );
   }
-  return (a[field] ?? (field === 'status' ? 'WAITING' : '')).localeCompare(
-    b[field] ?? (field === 'status' ? 'WAITING' : ''),
+  if (field === 'status') {
+    return (
+      STATUS_ORDER.indexOf(statusOf(a)) - STATUS_ORDER.indexOf(statusOf(b))
+    );
+  }
+  return (a[field] ?? '').localeCompare(
+    b[field] ?? '',
+  );
+}
+
+function IconAction({
+  label,
+  icon,
+  variant = 'default',
+  disabled,
+  onClick,
+}: {
+  label: string;
+  icon: LucideIcon;
+  variant?: 'default' | 'outline' | 'destructive';
+  disabled: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <Tooltip label={label}>
+      <Button
+        size="icon-sm"
+        variant={variant}
+        aria-label={label}
+        disabled={disabled}
+        onClick={onClick}
+      >
+        <Icon icon={icon} />
+      </Button>
+    </Tooltip>
   );
 }
 
@@ -76,9 +153,10 @@ export function QueueTable({
   const [search, setSearch] = useState('');
   const [sort, setSort] = useState<{ field: Sort; desc: boolean }>({
     field: 'status',
-    desc: true,
+    desc: false,
   });
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(PAGE_SIZES[0]);
   const [drafts, setDrafts] = useState<Record<number, string>>({});
   const term = search.trim().toLowerCase();
   const rows = tickets
@@ -96,10 +174,11 @@ export function QueueTable({
     .sort(
       (a, b) =>
         (sort.desc ? -1 : 1) * compare(a, b, sort.field) ||
+        (sort.field === 'status' ? priorityRank(a) - priorityRank(b) : 0) ||
         a.datetime.localeCompare(b.datetime) ||
         a.id - b.id,
     );
-  const pages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
+  const pages = Math.max(1, Math.ceil(rows.length / pageSize));
   const current = Math.min(page, pages);
 
   async function submit(command: QueueCommand, id: number) {
@@ -118,16 +197,22 @@ export function QueueTable({
         <h2 id="queue-tickets" className="text-lg font-semibold">
           Today’s tickets
         </h2>
-        <Input
-          className="w-full sm:w-64"
-          aria-label="Search tickets"
-          placeholder="Search tickets…"
-          value={search}
-          onChange={(event) => {
-            setSearch(event.target.value);
-            setPage(1);
-          }}
-        />
+        <div className="relative w-full sm:w-64">
+          <Icon
+            icon={SearchIcon}
+            className="pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2 text-muted-foreground"
+          />
+          <Input
+            className="pl-8"
+            aria-label="Search tickets"
+            placeholder="Search tickets…"
+            value={search}
+            onChange={(event) => {
+              setSearch(event.target.value);
+              setPage(1);
+            }}
+          />
+        </div>
       </div>
       <div className="overflow-hidden rounded-xl border bg-card">
         <Table>
@@ -157,7 +242,11 @@ export function QueueTable({
                   >
                     {HEADERS[index]}{' '}
                     {sort.field === field && (
-                      <span aria-hidden="true">{sort.desc ? '↓' : '↑'}</span>
+                      <Icon
+                        icon={sort.desc ? SortDescIcon : SortAscIcon}
+                        size="sm"
+                        className="inline"
+                      />
                     )}
                   </button>
                 </TableHead>
@@ -179,9 +268,12 @@ export function QueueTable({
               </TableRow>
             )}
             {rows
-              .slice((current - 1) * PAGE_SIZE, current * PAGE_SIZE)
-              .map((row) => {
-                const status = row.status ?? 'WAITING';
+              .slice((current - 1) * pageSize, current * pageSize)
+              .map((row, index, visible) => {
+                const status = statusOf(row);
+                const groupStart =
+                  sort.field === 'status' &&
+                  (index === 0 || statusOf(visible[index - 1]) !== status);
                 const matches = staff.filter(
                   (person) =>
                     person.name === row.doctorName &&
@@ -194,22 +286,45 @@ export function QueueTable({
                   staff.some((person) => String(person.id) === pending) &&
                   pending !== existing;
                 return (
-                  <TableRow key={row.id}>
+                  <Fragment key={row.id}>
+                  {groupStart && (
+                    <TableRow className="bg-muted/40 hover:bg-muted/40">
+                      <TableCell
+                        colSpan={canEdit ? 8 : 7}
+                        className="py-1.5 text-xs font-semibold tracking-wide text-muted-foreground uppercase"
+                      >
+                        <span className="flex items-center gap-1.5">
+                          <Icon icon={STATUS_ICON[status]} size="sm" />
+                          {STATUS_LABEL[status]} ·{' '}
+                          {rows.filter((r) => statusOf(r) === status).length}
+                        </span>
+                      </TableCell>
+                    </TableRow>
+                  )}
+                  <TableRow>
                     <TableCell className="font-mono font-semibold">
                       {row.ticket}
                     </TableCell>
-                    <TableCell>{row.priority ?? 'Normal'}</TableCell>
+                    <TableCell>
+                      {row.priority && (
+                        <Badge variant="outline">
+                          <Icon icon={PRIORITY_ICON[row.priority]} />
+                          {PRIORITY_LABEL[row.priority]}
+                        </Badge>
+                      )}
+                    </TableCell>
                     <TableCell>{row.userType}</TableCell>
                     <TableCell>{row.queueType}</TableCell>
                     <TableCell>
                       <time dateTime={row.datetime}>
-                        {row.datetime.slice(11, 16)}
+                        {clockTime(row.datetime)}
                       </time>
                     </TableCell>
                     <TableCell>
-                      <span className="rounded-full border px-2 py-1 text-xs font-medium">
+                      <Badge variant="outline" className="h-6 px-2.5">
+                        <Icon icon={STATUS_ICON[status]} />
                         {STATUS_LABEL[status]}
-                      </span>
+                      </Badge>
                     </TableCell>
                     <TableCell>
                       {row.doctorName && (
@@ -221,43 +336,56 @@ export function QueueTable({
                         </div>
                       )}
                       {canAssign && status === 'SERVING' && staff.length > 0 ? (
+                        <div className="grid gap-1">
                         <div className="flex items-center gap-1">
-                          <NativeSelect
-                            className="w-36"
+                          <Combobox
+                            className="w-56"
                             aria-label={`Staff for ${row.ticket}`}
-                            value={pending}
+                            placeholder="Select staff"
+                            emptyText="No matching staff."
+                            items={staff}
+                            value={
+                              staff.find(
+                                (person) => String(person.id) === pending,
+                              ) ?? null
+                            }
+                            getLabel={staffLabel}
+                            getKey={(person) => person.id}
                             disabled={busy}
-                            onChange={(event) =>
+                            onValueChange={(person) =>
                               setDrafts({
                                 ...drafts,
-                                [row.id]: event.target.value,
+                                [row.id]: person ? String(person.id) : '',
                               })
                             }
-                          >
-                            <option value="">Select staff</option>
-                            {staff.map((person) => (
-                              <option key={person.id} value={person.id}>
-                                {person.name} · {person.specialization}
-                              </option>
-                            ))}
-                          </NativeSelect>
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            disabled={busy || !changed}
-                            onClick={() =>
-                              void submit(
-                                {
-                                  kind: 'assign',
-                                  ticketId: row.id,
-                                  doctorId: Number(pending),
-                                },
-                                row.id,
-                              )
-                            }
-                          >
-                            Save
-                          </Button>
+                          />
+                          <Tooltip label={`Save staff for ${row.ticket}`}>
+                            <Button
+                              size="icon"
+                              variant={changed ? 'default' : 'outline'}
+                              aria-label={`Save staff for ${row.ticket}`}
+                              disabled={busy || !changed}
+                              onClick={() =>
+                                void submit(
+                                  {
+                                    kind: 'assign',
+                                    ticketId: row.id,
+                                    doctorId: Number(pending),
+                                  },
+                                  row.id,
+                                )
+                              }
+                            >
+                              <Icon icon={SaveIcon} />
+                            </Button>
+                          </Tooltip>
+                        </div>
+                          {changed && (
+                            <p className="flex items-center gap-1 text-xs text-muted-foreground">
+                              <Icon icon={EditIcon} size="xs" />
+                              Unsaved change
+                            </p>
+                          )}
                         </div>
                       ) : !row.doctorName ? (
                         <span className="text-muted-foreground">—</span>
@@ -265,114 +393,128 @@ export function QueueTable({
                     </TableCell>
                     {canEdit && (
                       <TableCell>
-                        <div className="flex flex-wrap gap-1">
+                        <div className="flex gap-1">
                           {status === 'WAITING' && (
-                            <Button
-                              size="sm"
+                            <IconAction
+                              label={`Serve ${row.ticket}`}
+                              icon={ServeIcon}
                               disabled={busy}
                               onClick={() =>
                                 void submit(
-                                  {
-                                    kind: 'status',
-                                    ticketId: row.id,
-                                    status: 'SERVING',
-                                  },
+                                  { kind: 'status', ticketId: row.id, status: 'SERVING' },
                                   row.id,
                                 )
                               }
-                            >
-                              Serve
-                            </Button>
+                            />
                           )}
                           {status === 'SERVING' && (
-                            <Button
-                              size="sm"
+                            <IconAction
+                              label={`Complete ${row.ticket}`}
+                              icon={CompleteIcon}
                               disabled={busy}
                               onClick={() =>
                                 void submit(
-                                  {
-                                    kind: 'status',
-                                    ticketId: row.id,
-                                    status: 'COMPLETED',
-                                  },
+                                  { kind: 'status', ticketId: row.id, status: 'COMPLETED' },
                                   row.id,
                                 )
                               }
-                            >
-                              Complete
-                            </Button>
+                            />
                           )}
                           {(status === 'SERVING' || status === 'COMPLETED') && (
-                            <Button
-                              size="sm"
+                            <IconAction
+                              label={`Return ${row.ticket} to waiting`}
+                              icon={ReturnIcon}
                               variant="outline"
                               disabled={busy}
                               onClick={() =>
                                 void submit(
-                                  {
-                                    kind: 'status',
-                                    ticketId: row.id,
-                                    status: 'WAITING',
-                                  },
+                                  { kind: 'status', ticketId: row.id, status: 'WAITING' },
                                   row.id,
                                 )
                               }
-                            >
-                              Return to waiting
-                            </Button>
+                            />
                           )}
-                          {(row.status === 'WAITING' || row.status === 'SERVING') && (
-                            <Button
-                              size="sm"
+                          {(status === 'WAITING' || status === 'SERVING') && (
+                            <IconAction
+                              label={`Void ${row.ticket}`}
+                              icon={VoidIcon}
                               variant="destructive"
                               disabled={busy}
                               onClick={() => confirmTicket(row, 'void')}
-                            >
-                              Void
-                            </Button>
+                            />
                           )}
                           {status === 'VOIDED' && (
-                            <Button
-                              size="sm"
+                            <IconAction
+                              label={`Restore ${row.ticket}`}
+                              icon={RestoreIcon}
                               variant="outline"
                               disabled={busy}
                               onClick={() => confirmTicket(row, 'restore')}
-                            >
-                              Restore
-                            </Button>
+                            />
                           )}
                         </div>
                       </TableCell>
                     )}
                   </TableRow>
+                  </Fragment>
                 );
               })}
           </TableBody>
         </Table>
       </div>
-      {pages > 1 && (
-        <div className="flex items-center justify-between gap-3">
-          <p className="text-sm text-muted-foreground">
-            Page {current} of {pages} · {rows.length} tickets
-          </p>
-          <div className="flex gap-2">
-            <Button
-              variant="outline"
-              disabled={current === 1}
-              onClick={() => setPage(current - 1)}
+      <div className="flex flex-wrap items-center justify-between gap-3 text-sm text-muted-foreground">
+        <p>
+          {rows.length === 0
+            ? 'No tickets'
+            : `${(current - 1) * pageSize + 1}–${Math.min(rows.length, current * pageSize)} of ${rows.length}`}
+        </p>
+        <div className="flex items-center gap-3">
+          <label className="flex items-center gap-2">
+            Rows per page
+            <NativeSelect
+              className="w-20"
+              value={pageSize}
+              onChange={(event) => {
+                setPageSize(Number(event.target.value));
+                setPage(1);
+              }}
             >
-              Previous
-            </Button>
-            <Button
-              variant="outline"
-              disabled={current === pages}
-              onClick={() => setPage(current + 1)}
-            >
-              Next
-            </Button>
+              {PAGE_SIZES.map((size) => (
+                <option key={size} value={size}>
+                  {size}
+                </option>
+              ))}
+            </NativeSelect>
+          </label>
+          <span>
+            Page {current} of {pages}
+          </span>
+          <div className="flex gap-1">
+            <Tooltip label="Previous page">
+              <Button
+                size="icon"
+                variant="outline"
+                aria-label="Previous page"
+                disabled={current === 1}
+                onClick={() => setPage(current - 1)}
+              >
+                <Icon icon={ChevronLeftIcon} />
+              </Button>
+            </Tooltip>
+            <Tooltip label="Next page">
+              <Button
+                size="icon"
+                variant="outline"
+                aria-label="Next page"
+                disabled={current === pages}
+                onClick={() => setPage(current + 1)}
+              >
+                <Icon icon={ChevronRightIcon} />
+              </Button>
+            </Tooltip>
           </div>
         </div>
-      )}
+      </div>
     </section>
   );
 }
