@@ -27,7 +27,6 @@ import { LoopingList } from './scrolling-list';
 const QUEUE_INTERVAL = 15_000;
 const CONTENT_INTERVAL = 120_000;
 const EMPTY: BoardTicket[] = [];
-const WAITING_VISIBLE = 5;
 const clockFormat = new Intl.DateTimeFormat('en-PH', {
   timeStyle: 'medium',
   timeZone: 'Asia/Manila',
@@ -235,9 +234,11 @@ function Serving({ rows }: { rows: BoardTicket[] }) {
 function WaitingColumn({
   label,
   rows,
+  onHiddenChange,
 }: {
   label: string;
   rows: BoardTicket[];
+  onHiddenChange: (label: string, hidden: number) => void;
 }) {
   return (
     <div className="flex min-h-0 min-w-0 flex-col">
@@ -248,6 +249,7 @@ function WaitingColumn({
         label={`${label} waiting tickets`}
         className="min-h-0 flex-1"
         listClassName="flex flex-col gap-1.5 pb-1.5"
+        onHiddenChange={(hidden) => onHiddenChange(label, hidden)}
       >
         {rows.map((row) => (
           <li
@@ -272,6 +274,14 @@ function WaitingColumn({
 
 export function QueueBoard() {
   const [ticketMode, setTicketMode] = useState(false);
+  const [hiddenByColumn, setHiddenByColumn] = useState<Record<string, number>>(
+    {},
+  );
+  const updateHidden = useCallback((label: string, hidden: number) => {
+    setHiddenByColumn((current) =>
+      current[label] === hidden ? current : { ...current, [label]: hidden },
+    );
+  }, []);
   const [videos, setVideos] = useState<VideoItem[]>([]);
   const audio = useRef<AudioContext | null>(null);
   const soundEnabled = useRef(false);
@@ -364,9 +374,8 @@ export function QueueBoard() {
     };
   }, [queueSoundEnabled]);
 
-  const hiddenWaiting = WAITING_COLUMNS.reduce(
-    (total, label) =>
-      total + Math.max(0, board.waiting[label].length - WAITING_VISIBLE),
+  const hiddenWaiting = Object.values(hiddenByColumn).reduce(
+    (total, hidden) => total + hidden,
     0,
   );
   const marqueeItems = (announcements.data ?? [])
@@ -430,6 +439,7 @@ export function QueueBoard() {
                   key={label}
                   label={label}
                   rows={board.waiting[label]}
+                  onHiddenChange={updateHidden}
                 />
               ))}
             </div>

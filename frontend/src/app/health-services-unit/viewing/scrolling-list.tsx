@@ -17,12 +17,19 @@ export function LoopingList({
   className,
   listClassName,
   children,
+  onHiddenChange,
 }: {
   label: string;
   className: string;
   listClassName: string;
   children: ReactNode;
+  /** Receives how many rows do not fully fit in the view (0 while all fit). */
+  onHiddenChange?: (hidden: number) => void;
 }) {
+  const report = useRef(onHiddenChange);
+  useEffect(() => {
+    report.current = onHiddenChange;
+  });
   const viewport = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLOListElement>(null);
   const [seconds, setSeconds] = useState<number | null>(null);
@@ -33,6 +40,15 @@ export function LoopingList({
     if (!frame || !single) return;
     const measure = () => {
       const height = single.offsetHeight;
+      const overflowing = height > frame.clientHeight;
+      let hidden = 0;
+      if (overflowing) {
+        for (const row of single.children) {
+          const { offsetTop, offsetHeight } = row as HTMLElement;
+          if (offsetTop + offsetHeight > frame.clientHeight) hidden += 1;
+        }
+      }
+      report.current?.(hidden);
       setSeconds(
         height > frame.clientHeight
           ? Math.max(8, Math.round(height / PIXELS_PER_SECOND))
@@ -43,7 +59,10 @@ export function LoopingList({
     const observer = new ResizeObserver(measure);
     observer.observe(frame);
     observer.observe(single);
-    return () => observer.disconnect();
+    return () => {
+      observer.disconnect();
+      report.current?.(0);
+    };
   }, []);
 
   const running = seconds !== null;
