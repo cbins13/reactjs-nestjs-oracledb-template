@@ -390,7 +390,7 @@ export function QueueBoard() {
             <HeartPulse aria-hidden="true" className="size-7" />
           </span>
           <div className="leading-tight">
-            <p className="font-serif text-sm font-semibold tracking-[0.14em] text-[#1f4e86]">
+            <p className="font-serif text-sm font-semibold tracking-[0.14em] text-primary">
               SAINT LOUIS UNIVERSITY
             </p>
             <p className="text-[0.5rem] text-muted-foreground">

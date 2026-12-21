@@ -1,11 +1,13 @@
 import type { Chart } from './report-model';
 
+// Exported charts are always drawn on white, so this palette is mode-independent.
+// Brand blue + yellow lead; the rest are distinct, print-safe supporting hues.
 const COLORS = [
-  '#15766e',
-  '#2563eb',
+  '#073066', // brand blue
+  '#f6c500', // brand yellow
+  '#4f8fd6',
   '#b45309',
   '#be123c',
-  '#6d28d9',
   '#475569',
 ];
 
@@ -19,14 +21,14 @@ export function drawChart(chart: Chart) {
   ctx.fillStyle = 'white';
   ctx.fillRect(0, 0, canvas.width, canvas.height);
   ctx.font = 'bold 25px system-ui';
-  ctx.fillStyle = '#0f172a';
+  ctx.fillStyle = '#0b1f40';
   ctx.fillText(chart.title, 26, 39);
   ctx.font = '17px system-ui';
   function legend(label: string, index: number, x: number, y: number) {
     if (!ctx) return;
     ctx.fillStyle = COLORS[index % COLORS.length];
     ctx.fillRect(x, y - 13, 15, 15);
-    ctx.fillStyle = '#0f172a';
+    ctx.fillStyle = '#0b1f40';
     ctx.fillText(label, x + 24, y);
   }
   if (chart.kind === 'pie') {
@@ -53,7 +55,7 @@ export function drawChart(chart: Chart) {
     chart.rows.forEach(({ label, counts }, index) => {
       const y = 78 + 30 * index;
       let x = 195;
-      ctx.fillStyle = '#0f172a';
+      ctx.fillStyle = '#0b1f40';
       ctx.fillText(label, 26, y + 15, 160);
       counts.forEach((count, n) => {
         const width = (620 * count) / max;
@@ -61,7 +63,7 @@ export function drawChart(chart: Chart) {
         ctx.fillRect(x, y, width, 19);
         x += width;
       });
-      ctx.fillStyle = '#0f172a';
+      ctx.fillStyle = '#0b1f40';
       ctx.fillText(
         String(counts.reduce((sum, count) => sum + count, 0)),
         x + 9,

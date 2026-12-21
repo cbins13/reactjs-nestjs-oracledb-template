@@ -12,22 +12,22 @@ export default async function LoginPage() {
 
   return (
     <main className="grid min-h-svh lg:grid-cols-[1fr_1fr]">
-      <section className="relative hidden overflow-hidden bg-[#123c36] p-12 text-white lg:flex lg:flex-col xl:p-16" aria-label="Welcome to Workspace">
-        <div className="pointer-events-none absolute -right-56 bottom-12 size-[680px] rounded-full border border-white/10" />
-        <div className="pointer-events-none absolute -right-36 bottom-32 size-[520px] rounded-full border border-white/10" />
-        <div className="pointer-events-none absolute -right-16 bottom-52 size-[360px] rounded-full border border-white/10" />
+      <section className="relative hidden overflow-hidden bg-brand-blue p-12 text-brand-white lg:flex lg:flex-col xl:p-16" aria-label="Welcome to Workspace">
+        <div className="pointer-events-none absolute -right-56 bottom-12 size-[680px] rounded-full border border-brand-white/10" />
+        <div className="pointer-events-none absolute -right-36 bottom-32 size-[520px] rounded-full border border-brand-white/10" />
+        <div className="pointer-events-none absolute -right-16 bottom-52 size-[360px] rounded-full border border-brand-white/10" />
         <div className="relative flex items-center gap-3 text-lg font-semibold tracking-tight">
-          <span className="flex size-9 items-center justify-center rounded-xl border border-white/20 bg-white/10"><BrandIcon className="size-5" /></span>
+          <span className="flex size-9 items-center justify-center rounded-xl border border-brand-white/20 bg-brand-white/10"><BrandIcon className="size-5" /></span>
           Workspace
         </div>
         <div className="relative my-auto max-w-lg py-24">
-          <div className="mb-7 flex items-center gap-2 text-xs font-medium tracking-[0.18em] text-emerald-200/80 uppercase">
-            <span className="size-1.5 rounded-full bg-emerald-300" />Your connected workspace
+          <div className="mb-7 flex items-center gap-2 text-xs font-medium tracking-[0.18em] text-brand-yellow uppercase">
+            <span className="size-1.5 rounded-full bg-brand-yellow" />Your connected workspace
           </div>
           <p className="text-5xl leading-[1.1] font-medium tracking-[-0.045em] xl:text-6xl">Your work,<br />all in one place.</p>
-          <p className="mt-7 max-w-sm text-base leading-7 text-emerald-50/65">A focused space to manage your team, access your tools, and keep things moving.</p>
+          <p className="mt-7 max-w-sm text-base leading-7 text-brand-white/70">A focused space to manage your team, access your tools, and keep things moving.</p>
         </div>
-        <div className="relative flex items-center gap-2 text-xs text-emerald-50/55"><SecureIcon className="size-4" />Access reserved for your organization</div>
+        <div className="relative flex items-center gap-2 text-xs text-brand-white/65"><SecureIcon className="size-4" />Access reserved for your organization</div>
       </section>
       <section className="flex min-h-svh flex-col bg-background px-6 py-8 sm:px-12 lg:px-16">
         <div className="flex items-center justify-between">
