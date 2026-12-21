@@ -28,7 +28,7 @@ function Images({ items }: { items: ImageItem[] }) {
 
   if (!current) {
     return (
-      <div className="grid aspect-video place-content-center justify-items-center gap-3 bg-muted/40 p-4 text-center text-sm text-muted-foreground">
+      <div className="grid size-full place-content-center justify-items-center gap-3 bg-muted/40 p-4 text-center text-sm text-muted-foreground">
         <ImageIcon aria-hidden="true" className="size-7" />
         <p>No display media available</p>
       </div>
@@ -37,7 +37,7 @@ function Images({ items }: { items: ImageItem[] }) {
   return (
     <img
       key={current.itemId}
-      className="aspect-video w-full bg-black object-contain"
+      className="size-full bg-black object-cover"
       src={`${CONTENT}/hero-image/${current.imageId}?v=${encodeURIComponent(current.revision)}`}
       alt={current.name}
       onError={() =>
@@ -118,7 +118,7 @@ function CurrentVideo({
   }, [item.videoId, muted]);
 
   return (
-    <div className="relative aspect-video bg-black">
+    <div className="relative size-full bg-black">
       <video
         ref={video}
         preload="metadata"
@@ -127,7 +127,7 @@ function CurrentVideo({
         onEnded={ended}
         onError={failOnce}
         aria-label={item.name}
-        className="size-full object-contain"
+        className="size-full object-cover"
       />
       {blocked && (
         <div className="absolute inset-0 grid place-content-center bg-black/55">

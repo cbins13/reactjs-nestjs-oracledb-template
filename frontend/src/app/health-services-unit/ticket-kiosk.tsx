@@ -11,11 +11,13 @@ import {
   HeartPulse,
   Printer,
   Smile,
+  X,
   Stethoscope,
   Syringe,
   Ticket,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { Spinner } from '@/components/ui/spinner';
 import { kioskApi } from './kiosk-api';
 import {
   issueTicket,
@@ -61,6 +63,7 @@ export function TicketKiosk({
   const [printError, setPrintError] = useState(false);
   const [lastTicket, setLastTicket] = useState<SavedTicket>();
   const [cooldown, setCooldown] = useState(false);
+  const [noticeOpen, setNoticeOpen] = useState(false);
   const cooldownTimer = useRef<ReturnType<typeof setTimeout> | undefined>(
     undefined,
   );
@@ -160,6 +163,7 @@ export function TicketKiosk({
       if (embedded && result.kind === 'saved') {
         reset();
         setLastTicket(result.ticket);
+        setNoticeOpen(true);
         setCooldown(true);
         cooldownTimer.current = setTimeout(() => setCooldown(false), 5_000);
         print(result.ticket);
@@ -198,7 +202,7 @@ export function TicketKiosk({
     <Container
       className={
         embedded
-          ? 'h-full w-full overflow-y-auto'
+          ? 'flex h-full w-full flex-col overflow-y-auto'
           : 'mx-auto min-h-svh w-full max-w-3xl px-5 py-8 sm:px-10 sm:py-14'
       }
     >
@@ -232,27 +236,6 @@ export function TicketKiosk({
             : 'rounded-2xl border border-border bg-card p-5 shadow-sm sm:p-9'
         }
       >
-        {embedded &&
-          lastTicket &&
-          phase !== 'working' &&
-          phase !== 'unresolved' && (
-            <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-muted p-3 text-sm">
-              <p role={printError ? 'alert' : 'status'}>
-                Ticket <strong>{lastTicket.ticket}</strong> saved.
-                {printError && ' The print dialog could not open.'}
-              </p>
-              {printError && (
-                <Button
-                  type="button"
-                  variant="outline"
-                  disabled={printing}
-                  onClick={() => print(lastTicket)}
-                >
-                  Print again
-                </Button>
-              )}
-            </div>
-          )}
         {saved ? (
           <>
             <div className="text-center">
@@ -512,9 +495,13 @@ export function TicketKiosk({
             >
               <span className="flex items-center gap-2">
                 <Ticket aria-hidden="true" />
-                {phase === 'working'
-                  ? 'Saving ticket…'
-                  : phase === 'unresolved'
+                {phase === 'working' ? (
+                  'Saving ticket…'
+                ) : cooldown ? (
+                  <>
+                    <Spinner /> Please wait…
+                  </>
+                ) : phase === 'unresolved'
                     ? 'Retry saving ticket'
                     : embedded
                       ? 'Get Ticket'
@@ -527,9 +514,52 @@ export function TicketKiosk({
                 Saving ticket
               </p>
             )}
+            {cooldown && phase !== 'working' && (
+              <p
+                role="status"
+                className="mt-2 text-center text-sm text-muted-foreground"
+              >
+                Please wait a moment before getting another ticket.
+              </p>
+            )}
           </form>
         )}
       </section>
+      {embedded &&
+        lastTicket &&
+        noticeOpen &&
+        phase !== 'working' &&
+        phase !== 'unresolved' && (
+          <div
+            role={printError ? 'alert' : 'status'}
+            className="sticky bottom-3 z-10 mt-auto flex shrink-0 items-center gap-3 rounded-lg border bg-card p-3 text-sm shadow-lg"
+          >
+            <CircleCheck aria-hidden="true" className="size-5 shrink-0 text-primary" />
+            <p className="min-w-0 flex-1">
+              Ticket <strong>{lastTicket.ticket}</strong> saved.
+              {printError && ' The print dialog could not open.'}
+            </p>
+            {printError && (
+              <Button
+                type="button"
+                variant="outline"
+                disabled={printing}
+                onClick={() => print(lastTicket)}
+              >
+                Print again
+              </Button>
+            )}
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              aria-label="Close notification"
+              onClick={() => setNoticeOpen(false)}
+            >
+              <X aria-hidden="true" />
+            </Button>
+          </div>
+        )}
     </Container>
   );
 }

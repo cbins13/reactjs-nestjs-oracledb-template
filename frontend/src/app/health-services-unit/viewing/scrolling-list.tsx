@@ -7,7 +7,7 @@ const PIXELS_PER_SECOND = 30;
 /**
  * A fixed-height list that stays still while every row fits. Once the rows
  * exceed the available height it loops them seamlessly (a second copy follows
- * the first) and fades only the top edge, where rows leave the view.
+ * the first) and fades both the top and bottom edges.
  *
  * Give the list its row spacing with `gap-*` plus the same `pb-*` so the loop
  * distance, which is the height of one copy, includes the trailing gap.
@@ -72,7 +72,7 @@ export function LoopingList({
       tabIndex={running ? 0 : undefined}
       role={running ? 'group' : undefined}
       aria-label={running ? label : undefined}
-      className={`board-loop-viewport overflow-hidden outline-offset-[-2px] focus-visible:outline-2 motion-reduce:overflow-y-auto ${running ? '[mask-image:linear-gradient(to_bottom,transparent,black_14%)] motion-reduce:[mask-image:none]' : ''} ${className}`}
+      className={`board-loop-viewport overflow-hidden outline-offset-[-2px] focus-visible:outline-2 motion-reduce:overflow-y-auto ${running ? '[mask-image:linear-gradient(to_bottom,transparent,black_14%,black_86%,transparent)] motion-reduce:[mask-image:none]' : ''} ${className}`}
     >
       <div
         className={running ? 'board-loop-y' : undefined}
