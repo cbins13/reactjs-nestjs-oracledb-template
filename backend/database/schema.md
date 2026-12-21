@@ -314,3 +314,5 @@ erDiagram
 - Video files are served from HSU_VIDEO_DIR. The video table stores metadata and the image table stores image bytes.
 
 [AddHsuWorkspacePermissions](../src/database/migrations/1798588800000-AddHsuWorkspacePermissions.ts) seeds Assignment and Reports view, directory create/edit/delete, and Content Admin management. Assignment mutations continue to use HSU Admin edit and directory view permissions.
+
+[AddHsuAdminRole](../src/database/migrations/1798761600000-AddHsuAdminRole.ts) adds the `hsu-admin` role (rows only, no structure change) and grants it every HSU permission: admin view/edit, directory view/create/edit/delete, reports view, content manage, and priority ticket issuing. `npm run seed:hsu` adds the `hsu.admin` user, staff, announcements and sample media; it is example data for development only.

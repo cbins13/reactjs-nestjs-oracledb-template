@@ -23,6 +23,7 @@
     "hsu:preflight": "ts-node -r tsconfig-paths/register src/database/hsu-preflight.ts",
     "seed:run": "ts-node -r tsconfig-paths/register src/database/seeders/main.seeder.ts",
     "seed:employees": "ts-node -r tsconfig-paths/register src/database/seed-employees.ts",
+    "seed:hsu": "ts-node -r tsconfig-paths/register src/database/seed-hsu.ts",
     "test": "jest",
     "test:watch": "jest --watch"
   },
