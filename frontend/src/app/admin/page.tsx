@@ -46,7 +46,10 @@ export default async function AdminHome() {
         <CardHeader><CardTitle>System status</CardTitle><CardDescription>Connection to your application services.</CardDescription></CardHeader>
         <CardContent className="space-y-4">
           <BackendHealth />
-          <a className="text-sm font-medium text-primary underline underline-offset-4" href="/api/docs" target="_blank" rel="noreferrer">Swagger API Docs</a>
+          {/* The API serves Swagger in development only. */}
+          {process.env.NODE_ENV !== 'production' && (
+            <a className="text-sm font-medium text-primary underline underline-offset-4" href="/api/docs" target="_blank" rel="noreferrer">Swagger API Docs</a>
+          )}
         </CardContent>
       </Card>
     </>

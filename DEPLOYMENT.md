@@ -1,0 +1,162 @@
+# Production deployment (Windows Server 2016)
+
+The app runs directly on the Windows server at `192.168.5.47`, without containers. nginx for Windows is the only thing the LAN can reach. The Next.js frontend and the NestJS API listen on loopback behind it.
+
+```
+Browser ──HTTPS 443──► nginx ─┬─ /                       → Next.js   127.0.0.1:5173
+         (80 → 301)           ├─ /_next/static/          → Next.js   (immutable assets)
+                              ├─ /health-services-unit/media/(hero-image|video)/<id>
+                              │                          → NestJS    127.0.0.1:9999 (streamed directly)
+                              └─ /api/*                  → NestJS    127.0.0.1:9999 (/api prefix removed)
+```
+
+The paths below assume nginx in `C:\nginx` and the project in `C:\apps\dashboard`. Adjust them to your layout.
+
+## 1. Prerequisites
+
+- **Node.js 22 LTS**, 64-bit (Next.js 16 needs 20.9 or newer). Before installing, check that the release you pick lists Windows Server 2016 as supported.
+- **nginx for Windows**, stable line 1.26 or newer (`http2 on` needs 1.25.1+). Unzip it to `C:\nginx`.
+- **NSSM** (nssm.cc), to run Node and nginx as Windows services.
+- Oracle access and, for thick mode, the Oracle Client, as described in the [README](README.md).
+
+## 2. Configure
+
+Root `.env` (read by the API):
+
+```ini
+NODE_ENV=production
+BACKEND_HOST=127.0.0.1
+BACKEND_PORT=9999
+FRONTEND_URL=https://192.168.5.47
+JWT_SECRET=<at least 32 random characters>
+# DATABASE_*, ORACLE_*, DB_POOL_* and HSU_VIDEO_DIR as for development
+```
+
+The API refuses to start in production if `JWT_SECRET` is shorter than 32 characters or is the example value. It serves no Swagger docs in production.
+
+`frontend\.env.production.local` (read by `next build` and `next start`):
+
+```ini
+BACKEND_URL=http://127.0.0.1:9999
+```
+
+Use `127.0.0.1`, not `localhost`: on Windows `localhost` can resolve to `::1`, where nothing listens.
+
+## 3. Build
+
+From the project root:
+
+```powershell
+npm ci
+npm --prefix backend ci
+npm --prefix frontend ci
+npm run build
+```
+
+Apply pending database migrations, from `backend\`:
+
+```powershell
+npm run migration:show
+npm run migration:run
+```
+
+## 4. nginx
+
+1. Copy the contents of the repository's `conf\` folder into `C:\nginx\conf\`, replacing the files there.
+2. Put the TLS certificate and key in `C:\nginx\conf\certs\` as `dashboard-local.crt` and `dashboard-local.key`, or point `conf\h5bp\tls\certificate_files.conf` at your own files. Certificates are not kept in git. To create a self-signed pair for testing:
+
+   ```powershell
+   openssl req -x509 -newkey rsa:2048 -nodes -days 825 -subj "/CN=192.168.5.47" `
+     -addext "subjectAltName=IP:192.168.5.47" `
+     -keyout C:\nginx\conf\certs\dashboard-local.key -out C:\nginx\conf\certs\dashboard-local.crt
+   ```
+
+   Browsers, kiosks and viewing boards warn about a self-signed certificate until it is replaced with one from a CA the devices trust.
+3. Check the configuration, from `C:\nginx`:
+
+   ```powershell
+   .\nginx.exe -t
+   ```
+
+Logs are written to `C:\nginx\logs\` (`access-YYYY-MM-DD.log`, `error.log`).
+
+## 5. Windows services
+
+Run in an elevated PowerShell. Write each service's output to a log file so start-up errors can be read.
+
+```powershell
+$node = (Get-Command node).Source
+
+# API
+nssm install dashboard-api $node "dist\main.js"
+nssm set dashboard-api AppDirectory C:\apps\dashboard\backend
+nssm set dashboard-api AppEnvironmentExtra NODE_ENV=production
+nssm set dashboard-api AppStdout C:\apps\dashboard\logs\api.log
+nssm set dashboard-api AppStderr C:\apps\dashboard\logs\api.log
+
+# Frontend
+nssm install dashboard-web $node "node_modules\next\dist\bin\next start --hostname 127.0.0.1 --port 5173"
+nssm set dashboard-web AppDirectory C:\apps\dashboard\frontend
+nssm set dashboard-web AppEnvironmentExtra NODE_ENV=production
+nssm set dashboard-web AppStdout C:\apps\dashboard\logs\web.log
+nssm set dashboard-web AppStderr C:\apps\dashboard\logs\web.log
+
+# nginx, started after both apps
+nssm install dashboard-nginx C:\nginx\nginx.exe
+nssm set dashboard-nginx AppDirectory C:\nginx
+nssm set dashboard-nginx DependOnService dashboard-api dashboard-web
+
+New-Item -ItemType Directory -Force C:\apps\dashboard\logs
+Start-Service dashboard-api, dashboard-web, dashboard-nginx
+```
+
+To apply nginx configuration changes without dropping connections, run `.\nginx.exe -t` and then `.\nginx.exe -s reload` from `C:\nginx`.
+
+## 6. Firewall
+
+Allow only HTTP and HTTPS from the LAN. Both Node apps already listen on loopback; the block rule is a second guard in case one is started without it.
+
+```powershell
+New-NetFirewallRule -DisplayName "Dashboard HTTP/HTTPS" -Direction Inbound -Protocol TCP -LocalPort 80,443 -Action Allow
+New-NetFirewallRule -DisplayName "Dashboard app ports (block)" -Direction Inbound -Protocol TCP -LocalPort 5173,9999 -Action Block
+```
+
+## 7. Check the deployment
+
+From another machine on the LAN:
+
+| Check | Expected |
+|---|---|
+| `http://192.168.5.47/` | 301 redirect to `https://192.168.5.47/` |
+| `https://192.168.5.47/` | The app loads and sign-in works |
+| `https://192.168.5.47/api/health` | 200 |
+| `https://192.168.5.47/api/docs` | 404 |
+| `http://192.168.5.47:9999/health` and `:5173` | Connection refused or timed out |
+| Response headers on any page | `X-Frame-Options: DENY`, `Strict-Transport-Security`, no `X-Powered-By` |
+
+### Turning on the Content Security Policy
+
+The CSP starts in report-only mode: browsers log violations in the developer console and block nothing. Open the admin pages, the HSU workspace, the ticket kiosk and the viewing board (with video playing) with the console open. When none of them shows `Content-Security-Policy` violations, rename the `Content-Security-Policy-Report-Only` header in `conf\dashboard-security-headers.conf` to `Content-Security-Policy`, then test and reload nginx.
+
+## Updating
+
+```powershell
+Stop-Service dashboard-nginx, dashboard-web, dashboard-api
+git pull
+npm ci; npm --prefix backend ci; npm --prefix frontend ci
+npm run build
+npm --prefix backend run migration:run
+Start-Service dashboard-api, dashboard-web, dashboard-nginx
+```
+
+If `conf\` changed, copy it to `C:\nginx\conf\` again (keeping `certs\`) and run `.\nginx.exe -t` before starting nginx.
+
+## Troubleshooting
+
+| Symptom | Likely cause |
+|---|---|
+| 502 or 504 page from nginx | `dashboard-web` or `dashboard-api` is stopped or failed to start; read its log in `C:\apps\dashboard\logs\` |
+| HTTP 429 | A rate limit in `conf\nginx.conf` (pages 20/s, API 10/s, sign-in posts 10/min per IP) or the API's per-account sign-in limit |
+| Forms fail with "Invalid Server Actions request" | The request reached Next.js without the original `Host` header; every proxied location must include `proxy-common.conf` |
+| Audit log shows `127.0.0.1` as the client | Requests bypassed nginx, which sets `X-Real-IP`, or the API was started without the current `main.ts` |
+| Connection closed with no response | The request used a host other than `192.168.5.47` (for example the server's name); the site answers only on its IP |

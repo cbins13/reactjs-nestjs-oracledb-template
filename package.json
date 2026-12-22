@@ -10,6 +10,8 @@
     "concurrently": "^10.1.0"
   },
   "scripts": {
-    "dev": "concurrently -n api,web -c blue,green --kill-others-on-fail \"npm --prefix backend run start:dev\" \"npm --prefix frontend run dev\""
+    "dev": "concurrently -n api,web -c blue,green --kill-others-on-fail \"npm --prefix backend run start:dev\" \"npm --prefix frontend run dev\"",
+    "build": "npm --prefix backend run build && npm --prefix frontend run build",
+    "start:prod": "concurrently -n api,web -c blue,green --kill-others \"npm --prefix backend run start:prod\" \"npm --prefix frontend run start:prod\""
   }
 }

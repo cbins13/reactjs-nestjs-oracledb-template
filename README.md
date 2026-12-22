@@ -82,7 +82,7 @@ Open http://localhost:5173 for the Next.js frontend. With the default ports:
 |---|---|
 | Next.js frontend | http://localhost:5173 |
 | API liveness | http://localhost:3000/health |
-| Swagger documentation | http://localhost:3000/docs |
+| Swagger documentation (development only) | http://localhost:3000/docs |
 
 The API has no root `/` route, so `http://localhost:3000/` returns 404. The frontend calls `/api/health`, which its development server forwards to the API's `/health` route.
 
@@ -125,4 +125,6 @@ Both Thin and Thick modes use connection pooling. Configure the pool with `DB_PO
 
 ## Build
 
-Run `npm run build` separately in `backend/` and `frontend/`. Start the compiled API with `npm run start:prod` from `backend/`. Run `npm run start` from `frontend/` to serve the production frontend on port 5173. API rewrites work with both development and production Next.js servers. Run `npm run typecheck` from `frontend/` to generate route types and check TypeScript.
+Run `npm run build` from the repository root to build the API and then the frontend, or run it separately in `backend/` and `frontend/`. Start the compiled API with `npm run start:prod` from `backend/`. Run `npm run start` from `frontend/` to serve the production frontend on port 5173. API rewrites work with both development and production Next.js servers. Run `npm run typecheck` from `frontend/` to generate route types and check TypeScript.
+
+With `NODE_ENV=production` the API serves no Swagger documentation and listens on `127.0.0.1` unless `BACKEND_HOST` says otherwise. For the production setup on the Windows server (nginx in front, both apps as services, firewall), see [DEPLOYMENT.md](DEPLOYMENT.md). The nginx configuration lives in [conf/](conf/).

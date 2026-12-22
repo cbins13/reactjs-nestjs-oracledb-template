@@ -6,3 +6,7 @@ node_modules
 /frontend/.next/
 /frontend/.env*
 !/frontend/.env.example
+
+# TLS certificates and private keys for nginx stay on the machine that uses them
+/conf/certs/*
+!/conf/certs/.gitkeep

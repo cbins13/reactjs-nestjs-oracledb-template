@@ -5,7 +5,7 @@ import { ACCESS_COOKIE, REFRESH_COOKIE, REFRESH_COOKIE_MAX_AGE, cookieOptions, p
 // refresh token, so they share one refresh call. Best effort: it only helps within one server process.
 const inflight = new Map<string, Promise<TokenPair | null>>();
 
-function refreshTokens(refreshToken: string): Promise<TokenPair | null> {
+function refreshTokens(refreshToken: string, clientIp: string | null): Promise<TokenPair | null> {
   const existing = inflight.get(refreshToken);
   if (existing) return existing;
   const baseUrl = (process.env.BACKEND_URL ?? 'http://localhost:3000').replace(/\/+$/, '');
@@ -13,7 +13,8 @@ function refreshTokens(refreshToken: string): Promise<TokenPair | null> {
     try {
       const response = await fetch(`${baseUrl}/auth/refresh`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        // X-Real-IP is set by nginx; the API trusts the forwarded address from loopback only.
+        headers: { 'Content-Type': 'application/json', ...(clientIp ? { 'X-Forwarded-For': clientIp } : {}) },
         body: JSON.stringify({ refreshToken }),
         cache: 'no-store',
         redirect: 'error',
@@ -45,7 +46,7 @@ export async function proxy(request: NextRequest) {
 
   const refreshToken = request.cookies.get(REFRESH_COOKIE)?.value;
   if (!refreshToken) return toLogin(request);
-  const tokens = await refreshTokens(refreshToken);
+  const tokens = await refreshTokens(refreshToken, request.headers.get('x-real-ip')?.trim() || null);
   if (!tokens) return toLogin(request);
 
   request.cookies.set(ACCESS_COOKIE, tokens.accessToken);
