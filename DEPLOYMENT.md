@@ -10,12 +10,12 @@ Browser ──HTTPS 443──► nginx ─┬─ /                       → Nex
                               └─ /api/*                  → NestJS    127.0.0.1:9999 (/api prefix removed)
 ```
 
-The paths below assume the project in `C:\reactjs-nestjs-oracledb-template`, nginx in `C:\nginx` and NSSM in `C:\nssm`. Adjust them to your layout.
+The paths below assume the project in `C:\reactjs-nestjs-oracledb-template`, nginx in `C:\nginx-1.30.8` and NSSM in `C:\nssm`. Adjust them to your layout.
 
 ## 1. Prerequisites
 
 - **Node.js 22 LTS**, 64-bit (Next.js 16 needs 20.9 or newer). Before installing, check that the release you pick lists Windows Server 2016 as supported.
-- **nginx for Windows**, stable line 1.26 or newer (`http2 on` needs 1.25.1+). The zip contains a versioned folder such as `nginx-1.28.0`; move that folder's contents into `C:\nginx`, so that `C:\nginx\nginx.exe` exists.
+- **nginx for Windows**, stable line 1.26 or newer (`http2 on` needs 1.25.1+). Unzip it to `C:\`; the zip contains the versioned folder, so you get `C:\nginx-1.30.8\nginx.exe`. A newer version unpacks into a different folder: use its path throughout, and update the service as shown in [section 5](#5-windows-services).
 - **NSSM**, to run Node and nginx as Windows services. It has no installer and does not add itself to `PATH`; see [Install NSSM](#install-nssm).
 - **OpenSSL**, only to create a self-signed test certificate. Git for Windows includes it.
 - Oracle access and, for thick mode, the Oracle Client, as described in the [README](README.md).
@@ -99,18 +99,18 @@ npm run migration:run
 
 ## 4. nginx
 
-1. Copy the contents of the repository's `conf\` folder into `C:\nginx\conf\`, replacing the files there.
-2. Put the TLS certificate and key in `C:\nginx\conf\certs\` as `dashboard-local.crt` and `dashboard-local.key`, or point `conf\h5bp\tls\certificate_files.conf` at your own files. Certificates are not kept in git. To create a self-signed pair for testing:
+1. Copy the contents of the repository's `conf\` folder into `C:\nginx-1.30.8\conf\`, replacing the files there.
+2. Put the TLS certificate and key in `C:\nginx-1.30.8\conf\certs\` as `dashboard-local.crt` and `dashboard-local.key`, or point `conf\h5bp\tls\certificate_files.conf` at your own files. Certificates are not kept in git. To create a self-signed pair for testing:
 
    ```powershell
    $openssl = "C:\Program Files\Git\usr\bin\openssl.exe"   # not on PATH by default
    & $openssl req -x509 -newkey rsa:2048 -nodes -days 825 -subj "/CN=192.168.5.47" `
      -addext "subjectAltName=IP:192.168.5.47" `
-     -keyout C:\nginx\conf\certs\dashboard-local.key -out C:\nginx\conf\certs\dashboard-local.crt
+     -keyout C:\nginx-1.30.8\conf\certs\dashboard-local.key -out C:\nginx-1.30.8\conf\certs\dashboard-local.crt
    ```
 
    Browsers, kiosks and viewing boards warn about a self-signed certificate until it is replaced with one from a CA the devices trust.
-3. Check the configuration, from `C:\nginx`:
+3. Check the configuration, from `C:\nginx-1.30.8`:
 
    ```powershell
    .\nginx.exe -t
@@ -118,7 +118,7 @@ npm run migration:run
 
    Continue only when it reports `test is successful`; otherwise the nginx service will not start.
 
-Logs are written to `C:\nginx\logs\` (`access-YYYY-MM-DD.log`, `error.log`).
+Logs are written to `C:\nginx-1.30.8\logs\` (`access-YYYY-MM-DD.log`, `error.log`).
 
 ## 5. Windows services
 
@@ -127,6 +127,7 @@ Run the whole block in one elevated PowerShell window, because the later lines u
 ```powershell
 $nssm = "C:\nssm\nssm.exe"
 $app  = "C:\reactjs-nestjs-oracledb-template"
+$nginx = "C:\nginx-1.30.8"
 $node = (Get-Command node).Source
 
 New-Item -ItemType Directory -Force "$app\logs"
@@ -146,8 +147,8 @@ New-Item -ItemType Directory -Force "$app\logs"
 & $nssm set dashboard-web AppStderr "$app\logs\web.log"
 
 # nginx, started after both apps
-& $nssm install dashboard-nginx C:\nginx\nginx.exe
-& $nssm set dashboard-nginx AppDirectory C:\nginx
+& $nssm install dashboard-nginx "$nginx\nginx.exe"
+& $nssm set dashboard-nginx AppDirectory $nginx
 & $nssm set dashboard-nginx DependOnService dashboard-api dashboard-web
 
 Start-Service dashboard-api, dashboard-web, dashboard-nginx
@@ -156,7 +157,15 @@ Get-Service dashboard-*
 
 All three services should show `Running`. If one was installed with a wrong path, correct it with the matching `& $nssm set` line and restart the service.
 
-To apply nginx configuration changes, run `.\nginx.exe -t` from `C:\nginx` and then `Restart-Service dashboard-nginx`, which briefly drops open connections. `.\nginx.exe -s reload` usually fails with `Access is denied` here, because the service runs nginx under the LocalSystem account.
+If nginx moves to another folder, for example after an upgrade, point the service at it:
+
+```powershell
+C:\nssm\nssm.exe set dashboard-nginx Application C:\nginx-1.30.8\nginx.exe
+C:\nssm\nssm.exe set dashboard-nginx AppDirectory C:\nginx-1.30.8
+Restart-Service dashboard-nginx
+```
+
+To apply nginx configuration changes, run `.\nginx.exe -t` from `C:\nginx-1.30.8` and then `Restart-Service dashboard-nginx`, which briefly drops open connections. `.\nginx.exe -s reload` usually fails with `Access is denied` here, because the service runs nginx under the LocalSystem account.
 
 ## 6. Firewall
 
@@ -198,7 +207,7 @@ npm --prefix backend run migration:run
 Start-Service dashboard-api, dashboard-web, dashboard-nginx
 ```
 
-If `conf\` changed, copy it to `C:\nginx\conf\` again (keeping `certs\`) and run `.\nginx.exe -t` before starting nginx.
+If `conf\` changed, copy it to `C:\nginx-1.30.8\conf\` again (keeping `certs\`) and run `.\nginx.exe -t` before starting nginx.
 
 ## Troubleshooting
 
@@ -207,7 +216,7 @@ If `conf\` changed, copy it to `C:\nginx\conf\` again (keeping `certs\`) and run
 | 502 or 504 page from nginx | `dashboard-web` or `dashboard-api` is stopped or failed to start; read its log in `C:\reactjs-nestjs-oracledb-template\logs\` |
 | `nssm` is not recognized | NSSM is not on `PATH`; call it as `C:\nssm\nssm.exe` ([Install NSSM](#install-nssm)) |
 | `migration:run` fails on `USERS` with `ORA-00942` | `USERS` does not exist: either `npm run db:setup` was not run first, or `.env` points at the wrong database or user. Correct that, then run the migrations again |
-| `dashboard-nginx` fails to start | `C:\nginx\nginx.exe` is missing (unzipped one folder too deep), `.\nginx.exe -t` reports an error such as a missing certificate, or another program such as IIS is using port 80 or 443 |
+| `dashboard-nginx` fails to start | `C:\nginx-1.30.8\nginx.exe` does not exist, so the service points at the wrong folder ([section 5](#5-windows-services)), `.\nginx.exe -t` reports an error such as a missing certificate, or another program such as IIS is using port 80 or 443 |
 | HTTP 429 | A rate limit in `conf\nginx.conf` (pages 20/s, API 10/s, sign-in posts 10/min per IP) or the API's per-account sign-in limit |
 | Forms fail with "Invalid Server Actions request" | The request reached Next.js without the original `Host` header; every proxied location must include `proxy-common.conf` |
 | Audit log shows `127.0.0.1` as the client | Requests bypassed nginx, which sets `X-Real-IP`, or the API was started without the current `main.ts` |
