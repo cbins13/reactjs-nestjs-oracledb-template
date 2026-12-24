@@ -76,7 +76,21 @@ npm --prefix frontend ci
 npm run build
 ```
 
-Apply pending database migrations, from `backend\`:
+### Database, first deployment only
+
+The migrations extend a `USERS` table that must already exist. On an empty schema, create it first:
+
+1. Have a database administrator create the application user and apply the grants in `backend\database\setup\01_grant_privileges.sql`, with `dev` replaced by your `DATABASE_USER`.
+2. Set `DATABASE_SEED_PASSWORD` in the root `.env` to a strong password. It becomes the first sign-in password of both the `admin` and `user` accounts; change both after signing in.
+3. From `backend\`:
+
+   ```powershell
+   npm run db:setup
+   ```
+
+### Migrations, every deployment
+
+From `backend\`, after the setup above on a first deployment:
 
 ```powershell
 npm run migration:show
@@ -190,6 +204,7 @@ If `conf\` changed, copy it to `C:\nginx\conf\` again (keeping `certs\`) and run
 |---|---|
 | 502 or 504 page from nginx | `dashboard-web` or `dashboard-api` is stopped or failed to start; read its log in `C:\reactjs-nestjs-oracledb-template\logs\` |
 | `nssm` is not recognized | NSSM is not on `PATH`; call it as `C:\nssm\nssm.exe` ([Install NSSM](#install-nssm)) |
+| `migration:run` fails on `USERS` with `ORA-00942` | `USERS` does not exist: either `npm run db:setup` was not run first, or `.env` points at the wrong database or user. Correct that, then run the migrations again |
 | HTTP 429 | A rate limit in `conf\nginx.conf` (pages 20/s, API 10/s, sign-in posts 10/min per IP) or the API's per-account sign-in limit |
 | Forms fail with "Invalid Server Actions request" | The request reached Next.js without the original `Host` header; every proxied location must include `proxy-common.conf` |
 | Audit log shows `127.0.0.1` as the client | Requests bypassed nginx, which sets `X-Real-IP`, or the API was started without the current `main.ts` |
