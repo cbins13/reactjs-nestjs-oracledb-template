@@ -57,11 +57,15 @@ JWT_SECRET=<at least 32 random characters>
 
 The API refuses to start in production if `JWT_SECRET` is shorter than 32 characters or is the example value. It serves no Swagger docs in production.
 
+If `backend\.env` also exists, its values override the root file.
+
 `frontend\.env.production.local` (read by `next build` and `next start`):
 
 ```ini
 BACKEND_URL=http://127.0.0.1:9999
 ```
+
+The port must match `BACKEND_PORT`. Without this file the frontend calls `http://localhost:3000` and sign-in fails. The build stores the address too, so after changing it [rebuild the frontend](#changing-the-api-address).
 
 Use `127.0.0.1`, not `localhost`: on Windows `localhost` can resolve to `::1`, where nothing listens.
 
@@ -165,6 +169,14 @@ C:\nssm\nssm.exe set dashboard-nginx AppDirectory C:\nginx-1.30.8
 Restart-Service dashboard-nginx
 ```
 
+`Running` only means the process has started. Check that the API answers; it can take a few seconds to connect to Oracle:
+
+```powershell
+Invoke-WebRequest http://127.0.0.1:9999/health -UseBasicParsing | Select-Object StatusCode, Content
+```
+
+The status should be 200. If it cannot connect, read `logs\api.log` in the project folder.
+
 To apply nginx configuration changes, run `.\nginx.exe -t` from `C:\nginx-1.30.8` and then `Restart-Service dashboard-nginx`, which briefly drops open connections. `.\nginx.exe -s reload` usually fails with `Access is denied` here, because the service runs nginx under the LocalSystem account.
 
 ## 6. Firewall
@@ -209,6 +221,17 @@ Start-Service dashboard-api, dashboard-web, dashboard-nginx
 
 If `conf\` changed, copy it to `C:\nginx-1.30.8\conf\` again (keeping `certs\`) and run `.\nginx.exe -t` before starting nginx.
 
+### Changing the API address
+
+After changing `BACKEND_PORT` or `BACKEND_URL`, rebuild the frontend and restart, in an elevated PowerShell:
+
+```powershell
+Set-Location C:\reactjs-nestjs-oracledb-template
+Stop-Service dashboard-nginx, dashboard-web, dashboard-api
+npm --prefix frontend run build
+Start-Service dashboard-api, dashboard-web, dashboard-nginx
+```
+
 ## Troubleshooting
 
 | Symptom | Likely cause |
@@ -217,6 +240,7 @@ If `conf\` changed, copy it to `C:\nginx-1.30.8\conf\` again (keeping `certs\`) 
 | `nssm` is not recognized | NSSM is not on `PATH`; call it as `C:\nssm\nssm.exe` ([Install NSSM](#install-nssm)) |
 | `migration:run` fails on `USERS` with `ORA-00942` | `USERS` does not exist: either `npm run db:setup` was not run first, or `.env` points at the wrong database or user. Correct that, then run the migrations again |
 | `dashboard-nginx` fails to start | `C:\nginx-1.30.8\nginx.exe` does not exist, so the service points at the wrong folder ([section 5](#5-windows-services)), `.\nginx.exe -t` reports an error such as a missing certificate, or another program such as IIS is using port 80 or 443 |
+| Sign-in shows "We could not reach the sign-in service" | Next.js got no answer from the API; this is not a wrong password. Check that `BACKEND_URL` and `BACKEND_PORT` use the same port ([section 2](#2-configure)), then [rebuild the frontend](#changing-the-api-address). If they match, check the API's `/health` as in [section 5](#5-windows-services) |
 | HTTP 429 | A rate limit in `conf\nginx.conf` (pages 20/s, API 10/s, sign-in posts 10/min per IP) or the API's per-account sign-in limit |
 | Forms fail with "Invalid Server Actions request" | The request reached Next.js without the original `Host` header; every proxied location must include `proxy-common.conf` |
 | Audit log shows `127.0.0.1` as the client | Requests bypassed nginx, which sets `X-Real-IP`, or the API was started without the current `main.ts` |
