@@ -10,14 +10,37 @@ Browser ──HTTPS 443──► nginx ─┬─ /                       → Nex
                               └─ /api/*                  → NestJS    127.0.0.1:9999 (/api prefix removed)
 ```
 
-The paths below assume nginx in `C:\nginx` and the project in `C:\apps\dashboard`. Adjust them to your layout.
+The paths below assume the project in `C:\reactjs-nestjs-oracledb-template`, nginx in `C:\nginx` and NSSM in `C:\nssm`. Adjust them to your layout.
 
 ## 1. Prerequisites
 
 - **Node.js 22 LTS**, 64-bit (Next.js 16 needs 20.9 or newer). Before installing, check that the release you pick lists Windows Server 2016 as supported.
 - **nginx for Windows**, stable line 1.26 or newer (`http2 on` needs 1.25.1+). Unzip it to `C:\nginx`.
-- **NSSM** (nssm.cc), to run Node and nginx as Windows services.
+- **NSSM**, to run Node and nginx as Windows services. It has no installer and does not add itself to `PATH`; see [Install NSSM](#install-nssm).
+- **OpenSSL**, only to create a self-signed test certificate. Git for Windows includes it.
 - Oracle access and, for thick mode, the Oracle Client, as described in the [README](README.md).
+
+### Install NSSM
+
+Server 2016 needs NSSM build 2.24-101 or newer: with the older 2.24 release, services can fail to start. In an elevated PowerShell:
+
+```powershell
+[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+$zip = "$env:TEMP\nssm.zip"
+Invoke-WebRequest https://nssm.cc/ci/nssm-2.24-101-g897c7ad.zip -OutFile $zip -UseBasicParsing
+(Get-FileHash $zip -Algorithm SHA1).Hash   # CA2F6782A05AF85FACF9B620E047B01271EDD11D
+```
+
+If the hash matches, put the 64-bit program in `C:\nssm`:
+
+```powershell
+Expand-Archive $zip "$env:TEMP\nssm" -Force
+New-Item -ItemType Directory -Force C:\nssm
+Copy-Item "$env:TEMP\nssm\nssm-2.24-101-g897c7ad\win64\nssm.exe" C:\nssm\
+C:\nssm\nssm.exe version
+```
+
+If the server cannot download it, copy the zip over from another machine and start at `Expand-Archive`. Leave `nssm.exe` in `C:\nssm`: the installed services run through it and stop working if it is moved or deleted.
 
 ## 2. Configure
 
@@ -66,7 +89,8 @@ npm run migration:run
 2. Put the TLS certificate and key in `C:\nginx\conf\certs\` as `dashboard-local.crt` and `dashboard-local.key`, or point `conf\h5bp\tls\certificate_files.conf` at your own files. Certificates are not kept in git. To create a self-signed pair for testing:
 
    ```powershell
-   openssl req -x509 -newkey rsa:2048 -nodes -days 825 -subj "/CN=192.168.5.47" `
+   $openssl = "C:\Program Files\Git\usr\bin\openssl.exe"   # not on PATH by default
+   & $openssl req -x509 -newkey rsa:2048 -nodes -days 825 -subj "/CN=192.168.5.47" `
      -addext "subjectAltName=IP:192.168.5.47" `
      -keyout C:\nginx\conf\certs\dashboard-local.key -out C:\nginx\conf\certs\dashboard-local.crt
    ```
@@ -82,35 +106,41 @@ Logs are written to `C:\nginx\logs\` (`access-YYYY-MM-DD.log`, `error.log`).
 
 ## 5. Windows services
 
-Run in an elevated PowerShell. Write each service's output to a log file so start-up errors can be read.
+Run the whole block in one elevated PowerShell window, because the later lines use the variables set at the top. It calls NSSM by its full path, so `nssm` does not need to be on `PATH`. Each app's output goes to a log file so start-up errors can be read.
 
 ```powershell
+$nssm = "C:\nssm\nssm.exe"
+$app  = "C:\reactjs-nestjs-oracledb-template"
 $node = (Get-Command node).Source
 
+New-Item -ItemType Directory -Force "$app\logs"
+
 # API
-nssm install dashboard-api $node "dist\main.js"
-nssm set dashboard-api AppDirectory C:\apps\dashboard\backend
-nssm set dashboard-api AppEnvironmentExtra NODE_ENV=production
-nssm set dashboard-api AppStdout C:\apps\dashboard\logs\api.log
-nssm set dashboard-api AppStderr C:\apps\dashboard\logs\api.log
+& $nssm install dashboard-api $node "dist\main.js"
+& $nssm set dashboard-api AppDirectory "$app\backend"
+& $nssm set dashboard-api AppEnvironmentExtra NODE_ENV=production
+& $nssm set dashboard-api AppStdout "$app\logs\api.log"
+& $nssm set dashboard-api AppStderr "$app\logs\api.log"
 
 # Frontend
-nssm install dashboard-web $node "node_modules\next\dist\bin\next start --hostname 127.0.0.1 --port 5173"
-nssm set dashboard-web AppDirectory C:\apps\dashboard\frontend
-nssm set dashboard-web AppEnvironmentExtra NODE_ENV=production
-nssm set dashboard-web AppStdout C:\apps\dashboard\logs\web.log
-nssm set dashboard-web AppStderr C:\apps\dashboard\logs\web.log
+& $nssm install dashboard-web $node "node_modules\next\dist\bin\next start --hostname 127.0.0.1 --port 5173"
+& $nssm set dashboard-web AppDirectory "$app\frontend"
+& $nssm set dashboard-web AppEnvironmentExtra NODE_ENV=production
+& $nssm set dashboard-web AppStdout "$app\logs\web.log"
+& $nssm set dashboard-web AppStderr "$app\logs\web.log"
 
 # nginx, started after both apps
-nssm install dashboard-nginx C:\nginx\nginx.exe
-nssm set dashboard-nginx AppDirectory C:\nginx
-nssm set dashboard-nginx DependOnService dashboard-api dashboard-web
+& $nssm install dashboard-nginx C:\nginx\nginx.exe
+& $nssm set dashboard-nginx AppDirectory C:\nginx
+& $nssm set dashboard-nginx DependOnService dashboard-api dashboard-web
 
-New-Item -ItemType Directory -Force C:\apps\dashboard\logs
 Start-Service dashboard-api, dashboard-web, dashboard-nginx
+Get-Service dashboard-*
 ```
 
-To apply nginx configuration changes without dropping connections, run `.\nginx.exe -t` and then `.\nginx.exe -s reload` from `C:\nginx`.
+All three services should show `Running`. If one was installed with a wrong path, correct it with the matching `& $nssm set` line and restart the service.
+
+To apply nginx configuration changes, run `.\nginx.exe -t` from `C:\nginx` and then `Restart-Service dashboard-nginx`, which briefly drops open connections. `.\nginx.exe -s reload` usually fails with `Access is denied` here, because the service runs nginx under the LocalSystem account.
 
 ## 6. Firewall
 
@@ -136,11 +166,14 @@ From another machine on the LAN:
 
 ### Turning on the Content Security Policy
 
-The CSP starts in report-only mode: browsers log violations in the developer console and block nothing. Open the admin pages, the HSU workspace, the ticket kiosk and the viewing board (with video playing) with the console open. When none of them shows `Content-Security-Policy` violations, rename the `Content-Security-Policy-Report-Only` header in `conf\dashboard-security-headers.conf` to `Content-Security-Policy`, then test and reload nginx.
+The CSP starts in report-only mode: browsers log violations in the developer console and block nothing. Open the admin pages, the HSU workspace, the ticket kiosk and the viewing board (with video playing) with the console open. When none of them shows `Content-Security-Policy` violations, rename the `Content-Security-Policy-Report-Only` header in `conf\dashboard-security-headers.conf` to `Content-Security-Policy`, then test and restart nginx as in [section 5](#5-windows-services).
 
 ## Updating
 
+In an elevated PowerShell:
+
 ```powershell
+Set-Location C:\reactjs-nestjs-oracledb-template
 Stop-Service dashboard-nginx, dashboard-web, dashboard-api
 git pull
 npm ci; npm --prefix backend ci; npm --prefix frontend ci
@@ -155,7 +188,8 @@ If `conf\` changed, copy it to `C:\nginx\conf\` again (keeping `certs\`) and run
 
 | Symptom | Likely cause |
 |---|---|
-| 502 or 504 page from nginx | `dashboard-web` or `dashboard-api` is stopped or failed to start; read its log in `C:\apps\dashboard\logs\` |
+| 502 or 504 page from nginx | `dashboard-web` or `dashboard-api` is stopped or failed to start; read its log in `C:\reactjs-nestjs-oracledb-template\logs\` |
+| `nssm` is not recognized | NSSM is not on `PATH`; call it as `C:\nssm\nssm.exe` ([Install NSSM](#install-nssm)) |
 | HTTP 429 | A rate limit in `conf\nginx.conf` (pages 20/s, API 10/s, sign-in posts 10/min per IP) or the API's per-account sign-in limit |
 | Forms fail with "Invalid Server Actions request" | The request reached Next.js without the original `Host` header; every proxied location must include `proxy-common.conf` |
 | Audit log shows `127.0.0.1` as the client | Requests bypassed nginx, which sets `X-Real-IP`, or the API was started without the current `main.ts` |
