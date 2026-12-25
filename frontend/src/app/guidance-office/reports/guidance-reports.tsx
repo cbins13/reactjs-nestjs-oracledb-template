@@ -16,8 +16,8 @@ import { NativeSelect } from '@/components/ui/native-select';
 import { Spinner } from '@/components/ui/spinner';
 import { generateReport } from '../actions';
 import type { ReportFilters, ReportOptions, ReportRow } from '../types';
-import { CourseBars, YearBars } from './report-charts';
-import { DIMENSIONS, TOP_COURSES, courseRanking, searchRows, yearChart, type Dimension } from './report-model';
+import { ReportCharts } from './report-charts';
+import { searchRows } from './report-model';
 
 const ALL = 'ALL';
 const BLANK = { startYear: '', endYear: '', school: ALL, term: ALL, course: ALL, breakdownByCourse: false };
@@ -43,48 +43,6 @@ function toCsv(rows: ReportRow[], byCourse: boolean) {
     line(['School', ...(byCourse ? ['Course'] : []), 'Academic year', 'Term', 'Referral reason', 'Count']),
     ...rows.map((row) => line([row.school, ...(byCourse ? [row.course] : []), row.year, row.termDescription, row.reasonForReferral, String(row.count)])),
   ].join('\r\n');
-}
-
-function ReportChart({ report: { filters, rows } }: { report: Report }) {
-  const [dimension, setDimension] = useState<Dimension>('reason');
-  const [course, setCourse] = useState<string | null>(null);
-  const [allCourses, setAllCourses] = useState(false);
-  const courses = useMemo(() => [...new Set(rows.map((row) => row.course))].sort((a, b) => a.localeCompare(b)), [rows]);
-  const ranked = dimension === 'course' && !course;
-  const dimensions = (Object.keys(DIMENSIONS) as Dimension[]).filter((key) => key !== 'course' || filters.breakdownByCourse);
-
-  return (
-    <section aria-label="Chart" className="space-y-5 rounded-xl border bg-card p-4">
-      <div className="flex flex-wrap items-end gap-3">
-        <h2 className="mr-auto self-center font-semibold">Referral reasons by {dimension !== 'reason' && `${DIMENSIONS[dimension].label.toLowerCase()} and `}academic year</h2>
-        <div className="grid gap-1.5">
-          <Label htmlFor="chart-dimension">Show by</Label>
-          <NativeSelect id="chart-dimension" className="w-32" value={dimension} onChange={(event) => setDimension(event.target.value as Dimension)}>
-            {dimensions.map((key) => <option key={key} value={key}>{DIMENSIONS[key].label}</option>)}
-          </NativeSelect>
-        </div>
-        {dimension === 'course' && (
-          <div className="grid gap-1.5">
-            <span aria-hidden="true" className="block text-sm leading-none font-medium">Course</span>
-            <Combobox aria-label="Course in the chart" className="w-52" items={courses} value={course} onValueChange={setCourse}
-              getKey={(item) => item} getLabel={(item) => item} placeholder="All courses" emptyText="No matching course." />
-          </div>
-        )}
-        {ranked && courses.length > TOP_COURSES && (
-          <div className="grid gap-1.5">
-            <Label htmlFor="chart-scope">Courses shown</Label>
-            <NativeSelect id="chart-scope" className="w-40" value={allCourses ? 'all' : 'top'} onChange={(event) => setAllCourses(event.target.value === 'all')}>
-              <option value="top">Top {TOP_COURSES} + Other</option>
-              <option value="all">All courses</option>
-            </NativeSelect>
-          </div>
-        )}
-      </div>
-      {ranked
-        ? <CourseBars ranking={courseRanking(rows, allCourses)} />
-        : <YearBars chart={yearChart(dimension === 'course' ? rows.filter((row) => row.course === course) : rows, dimension)} />}
-    </section>
-  );
 }
 
 function ReportTable({ report: { filters, rows } }: { report: Report }) {
@@ -213,7 +171,7 @@ export function GuidanceReports({ options }: { options: ReportOptions }) {
           {report.rows.length === 0
             ? <p className="rounded-xl border bg-card p-8 text-center text-sm text-muted-foreground">No referrals match these filters.</p>
             // A new report starts with the default chart and an empty search.
-            : <div key={report.id} className="space-y-6"><ReportChart report={report} /><ReportTable report={report} /></div>}
+            : <div key={report.id} className="space-y-6"><ReportCharts rows={report.rows} byCourse={report.filters.breakdownByCourse} /><ReportTable report={report} /></div>}
         </>
       )}
     </div>

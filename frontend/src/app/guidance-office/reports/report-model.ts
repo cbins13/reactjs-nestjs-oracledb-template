@@ -1,71 +1,57 @@
 import type { ReportRow } from '../types';
 
 export const DIMENSIONS = {
-  reason: { label: 'Reason', field: 'reasonForReferral' },
-  term: { label: 'Term', field: 'termDescription' },
-  school: { label: 'School', field: 'school' },
-  course: { label: 'Course', field: 'course' },
+  reason: { label: 'Reason', plural: 'reasons', field: 'reasonForReferral' },
+  term: { label: 'Term', plural: 'terms', field: 'termDescription' },
+  school: { label: 'School', plural: 'schools', field: 'school' },
+  course: { label: 'Course', plural: 'courses', field: 'course' },
 } as const;
 export type Dimension = keyof typeof DIMENSIONS;
 
-/** More colours than this cannot be told apart, so smaller series are combined. */
-export const MAX_SERIES = 8;
-export const TOP_COURSES = 10;
+/** How many categories the chart shows before the reader asks for the rest. */
+export const TOP_CATEGORIES = 10;
 
-/** `members` lists what a combined entry stands for. A real course named "Other" has none. */
-export type Series = { name: string; total: number; members?: string[] };
-export type YearChart = { series: Series[]; years: { year: string; total: number; counts: number[] }[] };
-export type CourseRanking = { years: string[]; courses: (Series & { counts: number[] })[] };
+export type Category = { name: string; counts: number[]; total: number };
+/** `counts` and `totals` follow the order of `years`. */
+export type Breakdown = { years: string[]; totals: number[]; total: number; categories: Category[] };
 
 const sum = (values: number[]) => values.reduce((total, value) => total + value, 0);
-const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name);
-const byTotal = (a: Series, b: Series) => b.total - a.total || byName(a, b);
+const byName = (a: Category, b: Category) => a.name.localeCompare(b.name);
 
-/** Adds up the rows by category and year. Years without a value for a category count as 0. */
-function tally(rows: ReportRow[], dimension: Dimension) {
-  const years = [...new Set(rows.map(({ year }) => year))].sort();
-  const categories = new Map<string, number[]>();
+/** Every academic year from the first to the last with data, so that a year without referrals shows as a gap. */
+function academicYears(rows: ReportRow[]): string[] {
+  const starts = rows.map(({ year }) => Number(year.slice(0, 4)));
+  const first = starts.reduce((low, year) => Math.min(low, year), Infinity);
+  const last = starts.reduce((high, year) => Math.max(high, year), -Infinity);
+  return rows.length ? Array.from({ length: last - first + 1 }, (_, index) => `${first + index}-${first + index + 1}`) : [];
+}
+
+/** Adds up the rows by category and year, from most to least. Terms stay in calendar order, which is also alphabetical. */
+export function breakdown(rows: ReportRow[], dimension: Dimension): Breakdown {
+  const years = academicYears(rows);
+  const position = new Map(years.map((year, index) => [year, index]));
+  const counted = new Map<string, number[]>();
   for (const row of rows) {
     const name = row[DIMENSIONS[dimension].field];
-    const counts = categories.get(name) ?? years.map(() => 0);
-    counts[years.indexOf(row.year)] += row.count;
-    categories.set(name, counts);
+    const counts = counted.get(name) ?? years.map(() => 0);
+    counts[position.get(row.year)!] += row.count;
+    counted.set(name, counts);
   }
-  return { years, categories: [...categories].map(([name, counts]) => ({ name, counts, total: sum(counts) })) };
+  const categories = [...counted].map(([name, counts]) => ({ name, counts, total: sum(counts) }));
+  categories.sort(dimension === 'term' ? byName : (a, b) => b.total - a.total || byName(a, b));
+  const totals = years.map((_, index) => sum(categories.map(({ counts }) => counts[index])));
+  return { years, totals, total: sum(totals), categories };
 }
 
-function combine(categories: { name: string; counts: number[]; total: number }[], years: string[], name: string) {
-  return {
-    name, members: categories.map((category) => category.name).sort((a, b) => a.localeCompare(b)),
-    counts: years.map((_, index) => sum(categories.map(({ counts }) => counts[index]))),
-    total: sum(categories.map(({ total }) => total)),
-  };
+/** The first ten categories, plus the selected one when it is further down. */
+export function visibleCategories(categories: Category[], selected: string | null, all: boolean): Category[] {
+  return all ? categories : categories.filter(({ name }, index) => index < TOP_CATEGORIES || name === selected);
 }
 
-/** One stacked bar per academic year. The series are alphabetical, with any combined one last. */
-export function yearChart(rows: ReportRow[], dimension: Dimension): YearChart {
-  const { years, categories } = tally(rows, dimension);
-  const ranked = [...categories].sort(byTotal);
-  const separate = ranked.length > MAX_SERIES ? ranked.slice(0, MAX_SERIES - 1) : ranked;
-  const rest = ranked.slice(separate.length);
-  const series: (Series & { counts: number[] })[] = [...separate].sort(byName);
-  if (rest.length) series.push(combine(rest, years, 'All others'));
-  return {
-    series: series.map(({ counts: _counts, ...entry }) => entry),
-    years: years.map((year, index) => {
-      const counts = series.map((entry) => entry.counts[index]);
-      return { year, counts, total: sum(counts) };
-    }),
-  };
-}
-
-/** Courses from most to least, with everything after the first ten combined unless `all` is set. */
-export function courseRanking(rows: ReportRow[], all: boolean): CourseRanking {
-  const { years, categories } = tally(rows, 'course');
-  const ranked = [...categories].sort(byTotal);
-  const shown = all ? ranked : ranked.slice(0, TOP_COURSES);
-  const rest = ranked.slice(shown.length);
-  return { years, courses: rest.length ? [...shown, combine(rest, years, 'Other')] : shown };
+/** For example 25%. Small shares are not rounded down to nothing. */
+export function share(count: number, total: number): string {
+  const percent = total ? (count / total) * 100 : 0;
+  return percent > 0 && percent < 1 ? 'less than 1%' : `${Math.round(percent)}%`;
 }
 
 /** Rows whose text contains every word of the search. */

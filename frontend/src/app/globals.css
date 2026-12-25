@@ -130,18 +130,9 @@
     --info-foreground: oklch(0.985 0 0);
     --info-muted: oklch(0.96 0.03 245);
 
-    /* Chart series, in this order. Neighbours stay distinct with colour-blind vision, so do not reorder. */
+    /* Chart bars, and the grey of bars that are not selected */
     --series-1: #257de0;
-    --series-2: #f47230;
-    --series-3: #00b894;
-    --series-4: #f2a600;
-    --series-5: #ee7fac;
-    --series-6: #008a17;
-    --series-7: #6a4ce2;
-    --series-8: #ec4647;
     --series-other: #a3a8b0;
-    --series-ink: #191919;
-    --series-ink-dark-fill: #ffffff;
 
     --chart-1: var(--brand-blue);
     --chart-2: var(--brand-yellow);
@@ -203,16 +194,7 @@
     --info-muted: oklch(0.27 0.05 245);
 
     --series-1: #338ced;
-    --series-2: #e76624;
-    --series-3: #00a888;
-    --series-4: #d28e05;
-    --series-5: #e24d8b;
-    --series-6: #0aac23;
-    --series-7: #9887ef;
-    --series-8: #eb6263;
     --series-other: #7d838c;
-    --series-ink: #191919;
-    --series-ink-dark-fill: #191919;
 
     --chart-1: var(--brand-yellow);
     --chart-2: oklch(0.72 0.12 250);

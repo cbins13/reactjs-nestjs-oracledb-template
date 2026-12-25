@@ -1,39 +1,35 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { courseRanking, searchRows, yearChart } from '../src/app/guidance-office/reports/report-model.ts';
+import { breakdown, searchRows, share, visibleCategories } from '../src/app/guidance-office/reports/report-model.ts';
 
 const row = (values) => ({ school: 'S1', course: 'ALL', year: '2025-2026', termDescription: 'First Semester', reasonForReferral: 'A', count: 1, ...values });
-const total = (rows) => rows.reduce((sum, { count }) => sum + count, 0);
 
-test('stacks each year alphabetically, adds repeated rows and fills gaps with 0', () => {
-  const chart = yearChart([row({ reasonForReferral: 'B', count: 2 }), row({}), row({ school: 'S2' }), row({ year: '2023-2024', count: 4 })], 'reason');
-  assert.deepEqual(chart, {
-    series: [{ name: 'A', total: 6 }, { name: 'B', total: 2 }],
-    years: [{ year: '2023-2024', counts: [4, 0], total: 4 }, { year: '2025-2026', counts: [2, 2], total: 4 }],
+test('ranks categories, adds repeated rows and shows a year without referrals as 0', () => {
+  const rows = [row({ reasonForReferral: 'B', count: 2 }), row({}), row({ school: 'S2' }), row({ year: '2023-2024', count: 4 }), row({ reasonForReferral: 'C', count: 2 })];
+  assert.deepEqual(breakdown(rows, 'reason'), {
+    years: ['2023-2024', '2024-2025', '2025-2026'], totals: [4, 0, 6], total: 10,
+    categories: [{ name: 'A', counts: [4, 0, 2], total: 6 }, { name: 'B', counts: [0, 0, 2], total: 2 }, { name: 'C', counts: [0, 0, 2], total: 2 }],
   });
+  assert.deepEqual(breakdown([], 'reason'), { years: [], totals: [], total: 0, categories: [] });
 });
 
-test('combines the smallest series beyond eight without losing any count', () => {
-  const rows = Array.from({ length: 10 }, (_, index) => row({ reasonForReferral: `R${index}`, count: 10 - index }));
-  assert.equal(yearChart(rows.slice(0, 8), 'reason').series.length, 8);
-  const { series, years } = yearChart(rows, 'reason');
-  assert.equal(series.length, 8);
-  assert.deepEqual(series.at(-1), { name: 'All others', total: 6, members: ['R7', 'R8', 'R9'] });
-  assert.equal(years[0].total, total(rows));
+test('keeps terms in calendar order', () => {
+  const rows = [row({ termDescription: 'Short Term', count: 9 }), row({ termDescription: 'Second Semester', count: 5 }), row({})];
+  assert.deepEqual(breakdown(rows, 'term').categories.map(({ name }) => name), ['First Semester', 'Second Semester', 'Short Term']);
 });
 
-test('ranks courses, breaks ties by name, and separates a real course named Other', () => {
-  const rows = Array.from({ length: 11 }, (_, index) => row({ course: `C${String(index).padStart(2, '0')}`, count: 1 }));
-  rows.push(row({ course: 'Other', count: 5, year: '2024-2025' }));
-  const { courses, years } = courseRanking(rows, false);
-  assert.deepEqual(years, ['2024-2025', '2025-2026']);
-  assert.equal(courses.length, 11);
-  assert.deepEqual(courses[0], { name: 'Other', counts: [5, 0], total: 5 });
-  assert.equal(courses[1].name, 'C00');
-  assert.deepEqual(courses.at(-1), { name: 'Other', members: ['C09', 'C10'], counts: [0, 2], total: 2 });
-  assert.equal(total(courses.map(({ total: count }) => ({ count }))), total(rows));
-  assert.equal(courseRanking(rows, true).courses.length, 12);
-  assert.equal(courseRanking(rows.slice(0, 10), false).courses.length, 10);
+test('shows ten categories, plus a selected one from further down', () => {
+  const rows = Array.from({ length: 13 }, (_, index) => row({ course: `C${String(index).padStart(2, '0')}`, count: 20 - index }));
+  const { categories } = breakdown(rows, 'course');
+  const names = (selected, all) => visibleCategories(categories, selected, all).map(({ name }) => name);
+  assert.equal(names(null, false).length, 10);
+  assert.equal(names('C03', false).length, 10);
+  assert.deepEqual(names('C12', false).slice(-2), ['C09', 'C12']);
+  assert.equal(names(null, true).length, 13);
+});
+
+test('rounds shares without hiding small ones', () => {
+  assert.deepEqual([share(1, 4), share(1, 500), share(0, 5), share(0, 0)], ['25%', 'less than 1%', '0%', '0%']);
 });
 
 test('searches every column for all the words', () => {
