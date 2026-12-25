@@ -44,7 +44,7 @@ function ToastList() {
   });
 }
 
-/** Mount once per page that raises toasts. */
+/** Mounted once, in the workspace layout. */
 export function Toaster() {
   return (
     <Toast.Provider toastManager={manager} limit={4}>

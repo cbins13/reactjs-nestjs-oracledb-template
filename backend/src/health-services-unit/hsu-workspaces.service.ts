@@ -4,9 +4,22 @@ import {
   NotFoundException,
 } from "@nestjs/common";
 import { BIND_OUT, NUMBER } from "oracledb";
+import type { AuditContext } from "../audits/audit-context";
+import { AuditsService } from "../audits/audits.service";
+import { assertAllFound, type BulkDeleteResult } from "../common/bulk-delete";
 import { TransactionService } from "../database/transaction.service";
 import { TIMESTAMP_FORMAT } from "./queue-storage";
 import { ReportInput, StaffInput } from "./hsu-workspaces.dto";
+
+const STAFF_AUDIT_TYPE = "HsuStaff";
+
+interface DeletedStaff {
+  id: number;
+  firstName: string;
+  lastName: string;
+  middleInitial: string | null;
+  specialization: string;
+}
 
 function staffValues({
   firstName,
@@ -36,7 +49,10 @@ function staffValues({
 
 @Injectable()
 export class HsuWorkspacesService {
-  constructor(private readonly tx: TransactionService) {}
+  constructor(
+    private readonly tx: TransactionService,
+    private readonly audits: AuditsService,
+  ) {}
 
   async addStaff(input: StaffInput) {
     const values = staffValues(input);
@@ -63,15 +79,50 @@ export class HsuWorkspacesService {
     });
   }
 
-  async removeStaff(id: number) {
-    return this.tx.run(async (manager) => {
-      const affected = await manager.query(
-        "DELETE FROM CLINIC_DOCTORS_LIST WHERE ID = :1",
-        [id],
-      );
-      if (!affected) throw new NotFoundException("Staff entry not found.");
-      return { success: true };
+  async removeStaff(id: number, ctx: AuditContext) {
+    await this.deleteStaff([id], ctx, (found) => {
+      if (!found) throw new NotFoundException("Staff entry not found.");
     });
+    return { success: true };
+  }
+
+  /** Deletes every staff entry given, or none of them. */
+  async removeManyStaff(
+    ids: number[],
+    ctx: AuditContext,
+  ): Promise<BulkDeleteResult> {
+    await this.deleteStaff(ids, ctx, (found) =>
+      assertAllFound(ids.length, found, "staff entries"),
+    );
+    return { deleted: ids.length };
+  }
+
+  private async deleteStaff(
+    ids: number[],
+    ctx: AuditContext,
+    check: (found: number) => void,
+  ): Promise<void> {
+    const where = `WHERE ID IN (${ids.map((_, i) => `:${i + 1}`).join(", ")})`;
+    const deleted = await this.tx.run(async (manager) => {
+      const rows: DeletedStaff[] = await manager.query(
+        `SELECT ID AS "id", FIRST_NAME AS "firstName", LAST_NAME AS "lastName",
+           MIDDLE_INITIAL AS "middleInitial", SPECIALIZATION AS "specialization"
+         FROM CLINIC_DOCTORS_LIST ${where} ORDER BY ID FOR UPDATE`,
+        ids,
+      );
+      check(rows.length);
+      await manager.query(`DELETE FROM CLINIC_DOCTORS_LIST ${where}`, ids);
+      return rows;
+    });
+    for (const { id, ...oldValues } of deleted) {
+      await this.audits.log(ctx, {
+        event: "deleted",
+        auditableType: STAFF_AUDIT_TYPE,
+        auditableId: id,
+        oldValues,
+        tags: "hsu",
+      });
+    }
   }
 
   async report({ selectedDate, userType, queueType }: ReportInput) {

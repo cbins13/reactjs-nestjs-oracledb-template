@@ -1,8 +1,9 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { In, Repository } from 'typeorm';
+import { EntityManager, In, Repository } from 'typeorm';
 import { AuditContext } from '../audits/audit-context';
 import { AuditsService } from '../audits/audits.service';
+import { assertAllFound, type BulkDeleteResult } from '../common/bulk-delete';
 import { TransactionService } from '../database/transaction.service';
 import { User } from '../users/entities/user.entity';
 import {
@@ -39,7 +40,6 @@ export class RolesService {
     @InjectRepository(Permission) private readonly permissions: Repository<Permission>,
     @InjectRepository(RoleHasPermission) private readonly rolePermissions: Repository<RoleHasPermission>,
     @InjectRepository(ModelHasRole) private readonly modelRoles: Repository<ModelHasRole>,
-    @InjectRepository(ModelHasPermission) private readonly modelPermissions: Repository<ModelHasPermission>,
     @InjectRepository(User) private readonly users: Repository<User>,
     private readonly audits: AuditsService,
     private readonly tx: TransactionService,
@@ -184,6 +184,32 @@ export class RolesService {
     });
   }
 
+  /** Deletes every role given, or none of them. */
+  async removeMany(ids: number[], ctx: AuditContext = {}): Promise<BulkDeleteResult> {
+    const deleted = await this.tx.run(async (manager) => {
+      const roles = await manager.find(Role, { where: { id: In(ids), guardName: GUARD_NAME }, order: { id: 'ASC' }, lock: { mode: 'pessimistic_write' } });
+      assertAllFound(ids.length, roles.length, 'roles');
+      const names = (list: Role[]) => list.map((r) => `"${r.name}"`).join(', ');
+
+      const builtIn = roles.filter((r) => PROTECTED_ROLES.includes(r.name));
+      if (builtIn.length) throw new BadRequestException(`Nothing was deleted, because built-in roles cannot be deleted: ${names(builtIn)}.`);
+      const held = await manager.find(ModelHasRole, { where: { roleId: In(ids), modelType: USER_MODEL_TYPE } });
+      const assigned = roles.filter((r) => held.some((h) => h.roleId === r.id));
+      if (assigned.length) throw new ConflictException(`Nothing was deleted, because these roles are assigned to users: ${names(assigned)}.`);
+
+      const grants = await manager.find(RoleHasPermission, { where: { roleId: In(ids) }, relations: { permission: true } });
+      await manager.delete(Role, { id: In(ids) });
+      return roles.map((r) => ({
+        id: r.id,
+        oldValues: { name: r.name, permissions: grants.filter((g) => g.roleId === r.id).map((g) => g.permission.name).sort() },
+      }));
+    });
+    for (const { id, oldValues } of deleted) {
+      await this.audits.log(ctx, { event: 'deleted', auditableType: ROLE_AUDIT_TYPE, auditableId: id, oldValues });
+    }
+    return { deleted: deleted.length };
+  }
+
   // ── Role assignment ────────────────────────────────────────
 
   /** Role names per user id, for decorating list responses. */
@@ -256,9 +282,21 @@ export class RolesService {
     return wanted.sort((a, b) => a.name.localeCompare(b.name));
   }
 
-  /** Removes role and direct-permission assignments of a deleted user (the pivots have no FK to USERS). */
-  async clearUserAccess(userId: number): Promise<void> {
-    await this.modelRoles.delete({ modelType: USER_MODEL_TYPE, modelId: userId });
-    await this.modelPermissions.delete({ modelType: USER_MODEL_TYPE, modelId: userId });
+  /**
+   * Whether deleting these users together would leave no super-admin. Checking them one at a time would
+   * miss a request that holds all of the remaining ones. Locks the role, so two requests cannot both pass.
+   */
+  async wouldRemoveLastSuperAdmin(manager: EntityManager, userIds: number[]): Promise<boolean> {
+    // Not findOne: it limits the rows, and Oracle refuses that together with FOR UPDATE (ORA-02014).
+    const [role] = await manager.find(Role, { where: { name: SUPER_ADMIN_ROLE, guardName: GUARD_NAME }, lock: { mode: 'pessimistic_write' } });
+    if (!role) return false;
+    const holders = await manager.find(ModelHasRole, { where: { roleId: role.id, modelType: USER_MODEL_TYPE } });
+    return holders.length > 0 && holders.every((h) => userIds.includes(h.modelId));
+  }
+
+  /** Removes role and direct-permission assignments of deleted users (the pivots have no FK to USERS). */
+  async clearUserAccess(manager: EntityManager, userIds: number[]): Promise<void> {
+    await manager.delete(ModelHasRole, { modelType: USER_MODEL_TYPE, modelId: In(userIds) });
+    await manager.delete(ModelHasPermission, { modelType: USER_MODEL_TYPE, modelId: In(userIds) });
   }
 }

@@ -1,7 +1,7 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
-import { api } from '@/lib/api';
+import { api, toActionError, type ActionResult } from '@/lib/api';
 
 export type StaffForm = {
   firstName: string;
@@ -30,4 +30,11 @@ export async function deleteStaff(id: number) {
   const result = await api(`/clinicQueue/doctors/${id}`, { method: 'DELETE' });
   if (result.ok) revalidatePath('/health-services-unit/doctors-list');
   return result;
+}
+
+export async function deleteStaffEntries(ids: number[]): Promise<ActionResult> {
+  const result = await api('/clinicQueue/doctors/bulk-delete', { method: 'POST', body: { ids } });
+  // Also after a refusal, which usually means the list on screen is out of date.
+  revalidatePath('/health-services-unit/doctors-list');
+  return result.ok ? { ok: true } : toActionError(result);
 }

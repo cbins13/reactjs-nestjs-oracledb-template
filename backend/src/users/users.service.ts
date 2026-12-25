@@ -1,12 +1,14 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { In, Repository } from 'typeorm';
 import * as bcrypt from 'bcrypt';
 import { USER_MODEL_TYPE } from '../access-control/access-control.constants';
 import { RolesService } from '../access-control/roles.service';
 import { AuditContext } from '../audits/audit-context';
 import { AuditsService } from '../audits/audits.service';
 import { RefreshToken } from '../auth/entities/refresh-token.entity';
+import { assertAllFound, type BulkDeleteResult } from '../common/bulk-delete';
+import { TransactionService } from '../database/transaction.service';
 import { User } from './entities/user.entity';
 import { CreateUserDto } from './dto/create-user.dto';
 import { ListUsersQueryDto } from './dto/list-users-query.dto';
@@ -48,6 +50,7 @@ export class UsersService {
     private readonly refreshTokens: Repository<RefreshToken>,
     private readonly audits: AuditsService,
     private readonly roles: RolesService,
+    private readonly tx: TransactionService,
   ) {}
 
   private async assertUnique(patch: { username?: string; email?: string | null }, exceptId?: number): Promise<void> {
@@ -169,19 +172,37 @@ export class UsersService {
   }
 
   async remove(id: number, ctx: AuditContext = {}): Promise<void> {
-    const user = await this.findOne(id);
     if (ctx.userId === id) throw new BadRequestException('You cannot delete your own account');
-    if (await this.roles.isLastSuperAdmin(id)) {
-      throw new ConflictException('The last super-admin cannot be deleted');
-    }
-    const oldValues = snapshot(user);
-    await this.repo.remove(user);
-    await this.roles.clearUserAccess(id);
-    await this.audits.log(ctx, {
-      event: 'deleted',
-      auditableType: USER_MODEL_TYPE,
-      auditableId: id,
-      oldValues,
+    await this.deleteUsers([id], ctx, {
+      missing: () => new NotFoundException(`User #${id} not found`),
+      lastSuperAdmin: 'The last super-admin cannot be deleted',
     });
+  }
+
+  /** Deletes every user given, or none of them. */
+  async removeMany(ids: number[], ctx: AuditContext = {}): Promise<BulkDeleteResult> {
+    if (ctx.userId !== undefined && ids.includes(ctx.userId)) {
+      throw new BadRequestException('Nothing was deleted, because the selection includes your own account.');
+    }
+    await this.deleteUsers(ids, ctx, {
+      lastSuperAdmin: 'Nothing was deleted, because at least one user must keep the super-admin role.',
+    });
+    return { deleted: ids.length };
+  }
+
+  /** The accounts and their access go in one transaction. The audit rows follow the commit. */
+  private async deleteUsers(ids: number[], ctx: AuditContext, errors: { missing?: () => Error; lastSuperAdmin: string }): Promise<void> {
+    const deleted = await this.tx.run(async (manager) => {
+      const users = await manager.find(User, { where: { id: In(ids) }, order: { id: 'ASC' }, lock: { mode: 'pessimistic_write' } });
+      if (users.length < ids.length && errors.missing) throw errors.missing();
+      assertAllFound(ids.length, users.length, 'users');
+      if (await this.roles.wouldRemoveLastSuperAdmin(manager, ids)) throw new ConflictException(errors.lastSuperAdmin);
+      await this.roles.clearUserAccess(manager, ids);
+      await manager.delete(User, { id: In(ids) });
+      return users;
+    });
+    for (const user of deleted) {
+      await this.audits.log(ctx, { event: 'deleted', auditableType: USER_MODEL_TYPE, auditableId: user.id, oldValues: snapshot(user) });
+    }
   }
 }

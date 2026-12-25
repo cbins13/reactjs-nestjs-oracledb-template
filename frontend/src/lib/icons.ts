@@ -34,6 +34,7 @@ export {
   MoreHorizontal as MoreIcon,
   X as CloseIcon,
   Check as CheckIcon,
+  Minus as PartialIcon,
   LogOut as SignOutIcon,
   Eye as ShowIcon,
   EyeOff as HideIcon,

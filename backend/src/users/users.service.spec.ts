@@ -1,5 +1,5 @@
 import 'reflect-metadata';
-import { BadRequestException, ConflictException, ValidationPipe } from '@nestjs/common';
+import { BadRequestException, ConflictException, NotFoundException, ValidationPipe } from '@nestjs/common';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { UsersService } from './users.service';
@@ -24,17 +24,23 @@ function setup(user = makeUser()) {
     create: jest.fn((u: Record<string, unknown>) => ({ ...u })),
     findOneBy: jest.fn().mockResolvedValue(user),
     save: jest.fn((u: Record<string, unknown>) => Promise.resolve(u)),
-    remove: jest.fn().mockResolvedValue(undefined),
   };
   const refreshTokens = { delete: jest.fn().mockResolvedValue({ affected: 2 }) };
   const audits = { log: jest.fn().mockResolvedValue(undefined) };
   const roles = {
-    isLastSuperAdmin: jest.fn().mockResolvedValue(false),
+    wouldRemoveLastSuperAdmin: jest.fn().mockResolvedValue(false),
     clearUserAccess: jest.fn().mockResolvedValue(undefined),
     rolesForUsers: jest.fn().mockResolvedValue(new Map()),
   };
-  const service = new UsersService(repo as never, refreshTokens as never, audits as never, roles as never);
-  return { service, repo, refreshTokens, audits, roles, user };
+  /** Users 7 and 8 exist. */
+  const manager = {
+    find: jest.fn((_entity: unknown, { where }: { where: { id: { value: number[] } } }) =>
+      Promise.resolve([7, 8].filter((id) => where.id.value.includes(id)).map((id) => ({ ...user, id })))),
+    delete: jest.fn().mockResolvedValue({}),
+  };
+  const tx = { run: (work: (m: unknown) => unknown) => work(manager) };
+  const service = new UsersService(repo as never, refreshTokens as never, audits as never, roles as never, tx as never);
+  return { service, repo, refreshTokens, audits, roles, user, manager };
 }
 
 describe('UsersService.update: session revocation', () => {
@@ -122,25 +128,38 @@ describe('UsersService.create', () => {
   });
 });
 
-describe('UsersService.remove', () => {
-  it('does not let a user delete themselves', async () => {
-    const { service, repo } = setup();
+describe('Deleting users', () => {
+  it('does not let a user delete themselves, alone or in a selection', async () => {
+    const { service, manager } = setup();
     await expect(service.remove(7, { userId: 7 })).rejects.toThrow('own account');
-    expect(repo.remove).not.toHaveBeenCalled();
+    await expect(service.removeMany([7, 8], { userId: 7 })).rejects.toThrow('own account');
+    expect(manager.delete).not.toHaveBeenCalled();
   });
 
-  it('does not delete the last super-admin', async () => {
-    const { service, repo, roles } = setup();
-    roles.isLastSuperAdmin.mockResolvedValue(true);
+  it('does not delete the last super-admins, and checks the selection as a group', async () => {
+    const { service, manager, roles } = setup();
+    roles.wouldRemoveLastSuperAdmin.mockResolvedValue(true);
     await expect(service.remove(7, { userId: 1 })).rejects.toThrow(ConflictException);
-    expect(repo.remove).not.toHaveBeenCalled();
+    await expect(service.removeMany([7, 8], { userId: 1 })).rejects.toThrow(ConflictException);
+    expect(roles.wouldRemoveLastSuperAdmin).toHaveBeenLastCalledWith(manager, [7, 8]);
+    expect(manager.delete).not.toHaveBeenCalled();
   });
 
-  it('deletes the user, clears their access and audits it', async () => {
-    const { service, repo, roles, audits } = setup();
-    await service.remove(7, { userId: 1 });
-    expect(repo.remove).toHaveBeenCalled();
-    expect(roles.clearUserAccess).toHaveBeenCalledWith(7);
-    expect(audits.log.mock.calls[0][1]).toMatchObject({ event: 'deleted', auditableId: 7 });
+  it('deletes nothing when one no longer exists', async () => {
+    const { service, manager, roles, audits } = setup();
+    await expect(service.remove(99, { userId: 1 })).rejects.toThrow('User #99 not found');
+    await expect(service.removeMany([7, 99], { userId: 1 })).rejects.toThrow(NotFoundException);
+    expect(manager.delete).not.toHaveBeenCalled();
+    expect(roles.clearUserAccess).not.toHaveBeenCalled();
+    expect(audits.log).not.toHaveBeenCalled();
+  });
+
+  it('deletes the users, clears their access in the same transaction and audits each one', async () => {
+    const { service, manager, roles, audits } = setup();
+    await expect(service.removeMany([7, 8], { userId: 1 })).resolves.toEqual({ deleted: 2 });
+    expect(manager.delete).toHaveBeenCalledTimes(1);
+    expect(roles.clearUserAccess).toHaveBeenCalledWith(manager, [7, 8]);
+    expect(audits.log.mock.calls.map(([, entry]) => [entry.event, entry.auditableId])).toEqual([['deleted', 7], ['deleted', 8]]);
+    expect(JSON.stringify(audits.log.mock.calls)).not.toContain('hash');
   });
 });

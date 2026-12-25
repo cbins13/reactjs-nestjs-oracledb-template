@@ -207,9 +207,11 @@ export class ListEmployeesQueryDto {
 // src/employees/employees.service.ts
 import { ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { In, Repository } from 'typeorm';
 import { AuditContext } from '../audits/audit-context';
 import { AuditsService } from '../audits/audits.service';
+import { assertAllFound, type BulkDeleteResult } from '../common/bulk-delete';
+import { TransactionService } from '../database/transaction.service';
 import { User } from '../users/entities/user.entity';
 import { CreateEmployeeDto, ListEmployeesQueryDto, UpdateEmployeeDto } from './employee.dto';
 import { Employee } from './employee.entity';
@@ -240,6 +242,7 @@ export class EmployeesService {
     @InjectRepository(Employee) private readonly repo: Repository<Employee>,
     @InjectRepository(User) private readonly users: Repository<User>,
     private readonly audits: AuditsService,
+    private readonly tx: TransactionService,
   ) {}
 
   /** The signed-in person's organization. Every query below is limited to it. */
@@ -321,11 +324,29 @@ export class EmployeesService {
     await this.repo.remove(employee);
     await this.audits.log(ctx, { event: 'deleted', auditableType: AUDIT_TYPE, auditableId: id, oldValues });
   }
+
+  /** Deletes every employee given, or none of them. */
+  async removeMany(ids: number[], ctx: AuditContext): Promise<BulkDeleteResult> {
+    const organizationId = await this.organizationOf(ctx);
+    const deleted = await this.tx.run(async (manager) => {
+      const where = { id: In(ids), organizationId };
+      const employees = await manager.find(Employee, { where, order: { id: 'ASC' }, lock: { mode: 'pessimistic_write' } });
+      assertAllFound(ids.length, employees.length, 'employees');
+      await manager.delete(Employee, where);
+      return employees;
+    });
+    // After the commit, so a delete that was rolled back is never logged.
+    for (const employee of deleted) {
+      await this.audits.log(ctx, { event: 'deleted', auditableType: AUDIT_TYPE, auditableId: employee.id, oldValues: snapshot(employee) });
+    }
+    return { deleted: deleted.length };
+  }
 }
 ```
 
 - **Every query must include the organization.** `update` and `remove` get this by calling `findOne` first. Someone who guesses the ID of another organization's employee gets a 404.
 - `audits.log(...)` adds each change to the Audit log page.
+- **`removeMany` deletes all of the records or none of them.** It runs in one transaction, refuses the request if any record is missing, and logs only after the commit. Check any rule about the remaining records for the whole selection together. For example, `UsersService` checks that the selection does not hold every remaining `super-admin`.
 
 ## 5. Create the endpoints
 
@@ -336,6 +357,7 @@ import { ApiBearerAuth, ApiCreatedResponse, ApiForbiddenResponse, ApiNoContentRe
 import type { Request } from 'express';
 import { RequirePermissions } from '../access-control/decorators/require-permissions.decorator';
 import { auditContext } from '../audits/audit-context';
+import { BulkIdsDto, type BulkDeleteResult } from '../common/bulk-delete';
 import { CreateEmployeeDto, ListEmployeesQueryDto, UpdateEmployeeDto } from './employee.dto';
 import { Employee } from './employee.entity';
 import { EmployeePage, EmployeesService } from './employees.service';
@@ -376,6 +398,15 @@ export class EmployeesController {
   @ApiOkResponse({ type: Employee })
   update(@Param('id', ParseIntPipe) id: number, @Body() dto: UpdateEmployeeDto, @Req() req: Request): Promise<Employee> {
     return this.employees.update(id, dto, auditContext(req));
+  }
+
+  @Post('bulk-delete')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermissions('employees.delete')
+  @ApiOperation({ summary: 'Delete several employees: all of them, or none if one cannot be deleted' })
+  @ApiOkResponse({ description: '{ deleted }' })
+  removeMany(@Body() { ids }: BulkIdsDto, @Req() req: Request): Promise<BulkDeleteResult> {
+    return this.employees.removeMany(ids, auditContext(req));
   }
 
   @Delete(':id')
@@ -463,12 +494,13 @@ Open Swagger at `http://localhost:3000/docs`. Sign in with `POST /auth/login`, c
 | `GET /employees?search=maria` | 200 with the record in `items` |
 | `PATCH` with only `{ "department": "HR" }` | 200, and only the department changes |
 | `POST` with `"hiredOn": "2026-02-30"` | 400 |
+| `POST /employees/bulk-delete` with one real ID and one that does not exist | 404, and the real record is still there |
 
 Then repeat as other users. Do not rely on a `super-admin`, because they pass every permission check.
 
 | Sign in as | Expect |
 |---|---|
-| `employee-viewer` | `GET` works; `POST`, `PATCH` and `DELETE` return 403 |
+| `employee-viewer` | `GET` works; `POST`, `PATCH`, `DELETE` and `POST /employees/bulk-delete` return 403 |
 | A user with no employee permissions | Every endpoint returns 403 |
 | A viewer in another organization | An empty list, and 404 for the first organization's IDs |
 

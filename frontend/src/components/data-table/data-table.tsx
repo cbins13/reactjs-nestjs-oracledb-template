@@ -15,12 +15,14 @@ import {
 } from '@tanstack/react-table';
 import { CloseIcon, ColumnsIcon, SortAscIcon, SortDescIcon, SortIcon as SortNeutralIcon } from '@/lib/icons';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { NativeSelect } from '@/components/ui/native-select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { cn } from '@/lib/utils';
+import { BulkDeleteBar, type BulkDelete } from './bulk-delete';
 import { features, type AppFeatures } from './features';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -41,10 +43,18 @@ type Props<TData extends RowData> = {
   emptyMessage: string;
   /** Client mode: show the rows in pages of this size. */
   pageSize?: number;
+  /** Client mode: let people change the page size. Include `pageSize` in the list. */
+  pageSizes?: number[];
+  /**
+   * Lets people select rows on the visible page and delete them together. Required, so every table decides:
+   * pass null when the rows cannot be deleted, or this person may not delete them.
+   */
+  bulkDelete: BulkDelete<TData> | null;
 };
 
 const emptyFilters: ColumnFiltersState = [];
 const emptySorting: SortingState = [];
+const nothingSelected: ReadonlySet<string> = new Set();
 
 function SortIcon({ direction }: { direction: false | 'asc' | 'desc' }) {
   if (direction === 'asc') return <SortAscIcon className="size-3.5" />;
@@ -85,7 +95,18 @@ function FilterField<TData extends RowData>({ column }: { column: AnyColumn<TDat
   );
 }
 
-export function DataTable<TData extends RowData>({ columns, data, getRowId, mode, initialHidden = [], emptyMessage, pageSize }: Props<TData>) {
+/** A row that cannot be deleted keeps a disabled checkbox that says why. */
+function SelectCell<TData>({ row, bulk, checked, onChange }: { row: TData; bulk: BulkDelete<TData>; checked: boolean; onChange: (on: boolean) => void }) {
+  const reason = bulk.blocked?.(row);
+  return (
+    <TableCell className="w-10 pl-3" title={reason}>
+      <Checkbox aria-label={reason ? `${bulk.label(row)}: ${reason}` : `Select ${bulk.label(row)}`} disabled={Boolean(reason)}
+        checked={checked && !reason} onCheckedChange={onChange} />
+    </TableCell>
+  );
+}
+
+export function DataTable<TData extends RowData>({ columns, data, getRowId, mode, initialHidden = [], emptyMessage, pageSize: initialPageSize, pageSizes, bulkDelete }: Props<TData>) {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -171,12 +192,29 @@ export function DataTable<TData extends RowData>({ columns, data, getRowId, mode
   const activeFilters = columnFilters.length;
 
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(initialPageSize);
   // Different rows or a different order start again from page 1.
   useEffect(() => setPage(1), [data, localSorting, localFilters]);
   const rows = table.getRowModel().rows;
   const pages = pageSize ? Math.max(1, Math.ceil(rows.length / pageSize)) : 1;
   const current = Math.min(page, pages);
   const visibleRows = pageSize ? rows.slice((current - 1) * pageSize, current * pageSize) : rows;
+
+  const [selectedIds, setSelectedIds] = useState(nothingSelected);
+  // A different page, order or filter clears the selection, so nobody deletes rows they can no longer see.
+  useEffect(() => setSelectedIds(nothingSelected), [paramsKey, localSorting, localFilters, current, pageSize]);
+  const selectable = bulkDelete ? visibleRows.filter((row) => !bulkDelete.blocked?.(row.original)) : [];
+  // Rows that disappeared in a refresh are left out.
+  const selected = selectable.filter((row) => selectedIds.has(row.id));
+  const allSelected = selected.length > 0 && selected.length === selectable.length;
+
+  function select(ids: string[], on: boolean) {
+    setSelectedIds((previous) => {
+      const next = new Set(previous);
+      for (const id of ids) if (on) next.add(id); else next.delete(id);
+      return next;
+    });
+  }
 
   return (
     <div className="space-y-4">
@@ -199,11 +237,24 @@ export function DataTable<TData extends RowData>({ columns, data, getRowId, mode
         )}
       </div>
 
+      {/* Kept while the table is empty: the confirmation may still be open when the last rows go. */}
+      {bulkDelete && (
+        <BulkDeleteBar bulk={bulkDelete} selected={selected.map((row) => row.original)} getRowId={getRowId}
+          canSelect={selectable.length > 0} onClear={() => setSelectedIds(nothingSelected)} />
+      )}
+
       <div className={cn('overflow-hidden rounded-xl border bg-card transition-opacity', navigating && 'opacity-60')} aria-busy={navigating}>
         <Table>
           <TableHeader>
             {table.getHeaderGroups().map((group) => (
               <TableRow key={group.id}>
+                {bulkDelete && (
+                  <TableHead className="w-10 pl-3">
+                    <Checkbox aria-label={`Select all ${bulkDelete.noun[1]} on this page`} disabled={selectable.length === 0}
+                      checked={allSelected} indeterminate={selected.length > 0 && !allSelected}
+                      onCheckedChange={(on) => select(selectable.map((row) => row.id), on)} />
+                  </TableHead>
+                )}
                 {group.headers.map((header) => {
                   const column = header.column;
                   const sortable = column.getCanSort();
@@ -226,10 +277,11 @@ export function DataTable<TData extends RowData>({ columns, data, getRowId, mode
           </TableHeader>
           <TableBody>
             {rows.length === 0 && (
-              <TableRow><TableCell colSpan={Math.max(1, table.getVisibleLeafColumns().length)} className="h-24 text-center text-muted-foreground">{emptyMessage}</TableCell></TableRow>
+              <TableRow><TableCell colSpan={Math.max(1, table.getVisibleLeafColumns().length) + (bulkDelete ? 1 : 0)} className="h-24 text-center text-muted-foreground">{emptyMessage}</TableCell></TableRow>
             )}
             {visibleRows.map((row) => (
-              <TableRow key={row.id}>
+              <TableRow key={row.id} data-state={bulkDelete && selectedIds.has(row.id) ? 'selected' : undefined}>
+                {bulkDelete && <SelectCell row={row.original} bulk={bulkDelete} checked={selectedIds.has(row.id)} onChange={(on) => select([row.id], on)} />}
                 {row.getVisibleCells().map((cell) => (
                   <TableCell key={cell.id} className={cn(cell.column.columnDef.meta?.align === 'end' && 'text-right')}><table.FlexRender cell={cell} /></TableCell>
                 ))}
@@ -238,8 +290,15 @@ export function DataTable<TData extends RowData>({ columns, data, getRowId, mode
           </TableBody>
         </Table>
       </div>
-      {pages > 1 && (
-        <nav aria-label="Table pages" className="flex items-center justify-end gap-2 text-sm text-muted-foreground">
+      {(pages > 1 || pageSizes) && (
+        <nav aria-label="Table pages" className="flex flex-wrap items-center justify-end gap-2 text-sm text-muted-foreground">
+          {pageSizes && (
+            <label className="mr-auto flex items-center gap-2">Rows per page
+              <NativeSelect value={pageSize} onChange={(e) => { setPageSize(Number(e.target.value)); setPage(1); }}>
+                {pageSizes.map((size) => <option key={size}>{size}</option>)}
+              </NativeSelect>
+            </label>
+          )}
           <span className="mr-2">Page {current} of {pages}</span>
           <Button variant="outline" size="sm" disabled={current === 1} onClick={() => setPage(current - 1)}>Previous</Button>
           <Button variant="outline" size="sm" disabled={current === pages} onClick={() => setPage(current + 1)}>Next</Button>

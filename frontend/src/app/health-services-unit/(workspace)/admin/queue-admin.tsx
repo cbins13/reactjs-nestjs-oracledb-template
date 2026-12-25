@@ -11,7 +11,7 @@ import { PageHeader } from '@/components/admin/page-header';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
-import { toast, Toaster } from '@/components/ui/toaster';
+import { toast } from '@/components/ui/toaster';
 import {
   AfternoonIcon,
   CompleteIcon,
@@ -516,7 +516,6 @@ export function QueueAdmin({
         </>
       )}
 
-      <Toaster />
       <Dialog
         open={Boolean(confirmation)}
         onOpenChange={(open) => {

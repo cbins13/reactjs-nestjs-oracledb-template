@@ -185,7 +185,7 @@ The four steps planned from the template are applied; step 5 is not part of the 
 
 [CreateHsuQueueConfiguration](../src/database/migrations/1798156800000-CreateHsuQueueConfiguration.ts) defines the initial configuration for the shared ticket counter, consultation limits, and display. [CreateHsuQueueTickets](../src/database/migrations/1798243200000-CreateHsuQueueTickets.ts) creates the operational ticket table.
 
-[CreateHsuStaffDirectory](../src/database/migrations/1798416000000-CreateHsuStaffDirectory.ts) creates the initially empty doctor and nurse directory and seeds the HSU admin view, edit, and directory view permissions.
+[CreateHsuStaffDirectory](../src/database/migrations/1798416000000-CreateHsuStaffDirectory.ts) creates the initially empty doctor and nurse directory and seeds the HSU admin view, edit, and directory view permissions. Deleting staff writes one `AUDITS` row per entry, with type `HsuStaff` and tag `hsu`.
 
 ```mermaid
 erDiagram

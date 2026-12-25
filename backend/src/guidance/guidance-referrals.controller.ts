@@ -5,7 +5,8 @@ import {
 import { RequirePermissions } from '../access-control/decorators/require-permissions.decorator';
 import { auditContext } from '../audits/audit-context';
 import type { RequestWithUser } from '../auth/types/request-with-user';
-import { CreateReferralDto, DeleteReferralDto, UpdateReferralDto } from './guidance-referrals.dto';
+import type { BulkDeleteResult } from '../common/bulk-delete';
+import { BulkDeleteReferralsDto, CreateReferralDto, DeleteReferralDto, UpdateReferralDto } from './guidance-referrals.dto';
 import { GuidanceReferralsService } from './guidance-referrals.service';
 import { StudentIdDto } from './guidance-students.dto';
 
@@ -43,6 +44,17 @@ export class GuidanceReferralsController {
   @ApiConflictResponse({ description: 'Someone else changed it, or the new term already has a referral' })
   update(@Body() input: UpdateReferralDto, @Req() req: RequestWithUser) {
     return this.referrals.update(input, auditContext(req));
+  }
+
+  @Post('bulk-delete')
+  @HttpCode(200)
+  @RequirePermissions('guidance.referrals.delete')
+  @ApiOperation({ summary: 'Permanently delete several referrals of one student: all of them, or none' })
+  @ApiOkResponse({ description: '{ deleted }' })
+  @ApiNotFoundResponse({ description: 'A referral no longer exists' })
+  @ApiConflictResponse({ description: 'Someone else changed one of them' })
+  removeMany(@Body() input: BulkDeleteReferralsDto, @Req() req: RequestWithUser): Promise<BulkDeleteResult> {
+    return this.referrals.removeMany(input, auditContext(req));
   }
 
   @Delete()

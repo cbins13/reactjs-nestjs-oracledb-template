@@ -1,14 +1,76 @@
 import { EntityManager } from "typeorm";
 import { TransactionService } from "../database/transaction.service";
+import { PERMISSIONS_KEY } from "../access-control/access-control.constants";
+import type { AuditsService } from "../audits/audits.service";
+import { HsuWorkspacesController } from "./hsu-workspaces.controller";
 import { HsuWorkspacesService } from "./hsu-workspaces.service";
 
 describe("HSU directory and reports", () => {
   const query = jest.fn();
-  const service = new HsuWorkspacesService({
-    run: (work: (manager: EntityManager) => Promise<unknown>) =>
-      work({ query } as unknown as EntityManager),
-  } as TransactionService);
-  beforeEach(() => query.mockReset());
+  const log = jest.fn();
+  const service = new HsuWorkspacesService(
+    {
+      run: (work: (manager: EntityManager) => Promise<unknown>) =>
+        work({ query } as unknown as EntityManager),
+    } as TransactionService,
+    { log } as unknown as AuditsService,
+  );
+  beforeEach(() => {
+    query.mockReset();
+    log.mockReset();
+  });
+
+  const staff = (id: number) => ({
+    id,
+    firstName: "Tala",
+    lastName: "Santos",
+    middleInitial: null,
+    specialization: "NURSE",
+  });
+
+  it("deletes one or several staff entries and audits each one", async () => {
+    query.mockResolvedValueOnce([staff(4)]).mockResolvedValueOnce(1);
+    await expect(service.removeStaff(4, {})).resolves.toEqual({
+      success: true,
+    });
+    query.mockResolvedValueOnce([staff(5), staff(6)]).mockResolvedValueOnce(2);
+    await expect(service.removeManyStaff([5, 6], {})).resolves.toEqual({
+      deleted: 2,
+    });
+    expect(query).toHaveBeenLastCalledWith(
+      "DELETE FROM CLINIC_DOCTORS_LIST WHERE ID IN (:1, :2)",
+      [5, 6],
+    );
+    expect(log.mock.calls.map(([, entry]) => entry.auditableId)).toEqual([
+      4, 5, 6,
+    ]);
+    expect(log.mock.calls[0][1]).toMatchObject({
+      event: "deleted",
+      auditableType: "HsuStaff",
+      oldValues: { lastName: "Santos" },
+    });
+  });
+
+  it("deletes no staff when one is missing", async () => {
+    query.mockResolvedValueOnce([]);
+    await expect(service.removeStaff(9, {})).rejects.toMatchObject({
+      status: 404,
+    });
+    query.mockResolvedValueOnce([staff(5)]);
+    await expect(service.removeManyStaff([5, 9], {})).rejects.toMatchObject({
+      status: 404,
+    });
+    expect(query).toHaveBeenCalledTimes(2);
+    expect(log).not.toHaveBeenCalled();
+  });
+
+  it("requires the delete permission for both deletes", () => {
+    const { remove, removeMany } = HsuWorkspacesController.prototype;
+    for (const target of [remove, removeMany])
+      expect(Reflect.getMetadata(PERMISSIONS_KEY, target)).toEqual([
+        "hsu.directory.delete",
+      ]);
+  });
 
   it("creates a trimmed directory entry without modifying ticket snapshots", async () => {
     query.mockResolvedValueOnce([[4]]);

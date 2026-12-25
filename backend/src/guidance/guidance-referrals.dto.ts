@@ -1,5 +1,7 @@
 import { ApiProperty, ApiPropertyOptional, IntersectionType } from '@nestjs/swagger';
-import { ArrayMaxSize, IsArray, IsBoolean, IsInt, IsOptional, IsString, Matches, MaxLength } from 'class-validator';
+import { Type } from 'class-transformer';
+import { ArrayMaxSize, ArrayMinSize, ArrayUnique, IsArray, IsBoolean, IsInt, IsOptional, IsString, Matches, MaxLength, ValidateNested } from 'class-validator';
+import { BULK_DELETE_MAX } from '../common/bulk-delete';
 import { StudentIdDto } from './guidance-students.dto';
 
 /** The category codes, never their labels, so renaming a category cannot lose a selection. */
@@ -94,7 +96,7 @@ export class UpdateReferralDto extends CreateReferralDto {
   version: string;
 }
 
-export class DeleteReferralDto extends StudentIdDto {
+export class ReferralKeyDto {
   @ApiProperty({ example: '20271' })
   @IsString() @MaxLength(5)
   term: string;
@@ -102,4 +104,14 @@ export class DeleteReferralDto extends StudentIdDto {
   @ApiProperty({ description: 'The version from the list. A changed referral is refused with 409.' })
   @IsString() @MaxLength(64)
   version: string;
+}
+
+export class DeleteReferralDto extends IntersectionType(StudentIdDto, ReferralKeyDto) {}
+
+export class BulkDeleteReferralsDto extends StudentIdDto {
+  @ApiProperty({ type: [ReferralKeyDto], description: `1 to ${BULK_DELETE_MAX} referrals of this student` })
+  @IsArray() @ArrayMinSize(1) @ArrayMaxSize(BULK_DELETE_MAX)
+  @ArrayUnique((referral?: ReferralKeyDto) => referral?.term)
+  @ValidateNested({ each: true }) @Type(() => ReferralKeyDto)
+  referrals: ReferralKeyDto[];
 }

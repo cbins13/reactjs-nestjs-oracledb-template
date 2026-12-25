@@ -1,4 +1,5 @@
 import { Module } from "@nestjs/common";
+import { AuditsModule } from "../audits/audits.module";
 import { QueueIssuanceController } from "./queue-issuance.controller";
 import { QueueIssuanceService } from "./queue-issuance.service";
 import { QueueReceiptService } from "./queue-receipt.service";
@@ -12,6 +13,7 @@ import { HsuContentController } from "./hsu-content.controller";
 import { HsuContentService } from "./hsu-content.service";
 
 @Module({
+  imports: [AuditsModule],
   controllers: [
     QueueIssuanceController,
     QueueAdminController,

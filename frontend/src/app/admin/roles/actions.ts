@@ -32,3 +32,10 @@ export async function deleteRole(id: number): Promise<ActionResult> {
   revalidatePath('/admin/roles');
   return { ok: true };
 }
+
+export async function deleteRoles(ids: number[]): Promise<ActionResult> {
+  const result = await api('/roles/bulk-delete', { method: 'POST', body: { ids } });
+  // Also after a refusal, which usually means the list on screen is out of date.
+  revalidatePath('/admin/roles');
+  return result.ok ? { ok: true } : toActionError(result);
+}

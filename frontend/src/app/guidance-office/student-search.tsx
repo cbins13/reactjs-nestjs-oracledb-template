@@ -89,7 +89,7 @@ export function StudentSearch({ onSelect }: { onSelect: (student: StudentSummary
               : `${result.students.length} ${result.students.length === 1 ? 'student' : 'students'} found.`}
           </p>
           <DataTable mode="client" columns={columns} data={result.students} getRowId={(student) => student.idNumber}
-            emptyMessage="No students match your search." />
+            emptyMessage="No students match your search." bulkDelete={null} />
         </div>
       )}
     </div>

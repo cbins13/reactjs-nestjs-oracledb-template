@@ -7,6 +7,7 @@ import { DataTable, type AppColumnDef } from '@/components/data-table/data-table
 import { type AppFeatures } from '@/components/data-table/features';
 import { formatDate } from '@/lib/format';
 import type { PermissionRecord, RoleRecord } from '@/lib/types';
+import { deleteRoles } from './actions';
 import { PermissionBadges, RoleRowActions } from './role-dialogs';
 
 const helper = createColumnHelper<AppFeatures, RoleRecord>();
@@ -47,5 +48,12 @@ export function RolesTable({ roles, permissions }: { roles: RoleRecord[]; permis
     }),
   ]) as AppColumnDef<RoleRecord>[], [permissions]);
 
-  return <DataTable mode="client" columns={columns} data={roles} getRowId={(r) => String(r.id)} initialHidden={['createdon']} emptyMessage="No roles match your filters." />;
+  return <DataTable mode="client" columns={columns} data={roles} getRowId={(r) => String(r.id)} initialHidden={['createdon']} emptyMessage="No roles match your filters."
+    bulkDelete={{
+      noun: ['role', 'roles'],
+      label: (r) => r.name,
+      blocked: (r) => (r.protected ? 'Built-in roles cannot be deleted' : r.userCount > 0 ? 'Assigned to users; unassign it first' : undefined),
+      warning: 'These roles and their permission grants are removed. This cannot be undone.',
+      action: (rows) => deleteRoles(rows.map((r) => r.id)),
+    }} />;
 }

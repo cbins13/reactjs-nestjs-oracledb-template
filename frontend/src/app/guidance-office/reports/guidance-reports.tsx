@@ -61,7 +61,7 @@ function ReportTable({ report: { filters, rows } }: { report: Report }) {
           Download CSV{shown.length < rows.length && ` (${shown.length} rows)`}
         </Button>
       </div>
-      <DataTable mode="client" pageSize={25} columns={columns} data={shown} getRowId={(row) => ids.get(row)!} emptyMessage="No details match your search." />
+      <DataTable mode="client" pageSize={25} columns={columns} data={shown} getRowId={(row) => ids.get(row)!} emptyMessage="No details match your search." bulkDelete={null} />
     </section>
   );
 }

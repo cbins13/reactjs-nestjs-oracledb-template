@@ -25,6 +25,7 @@ import {
 import { RequirePermissions } from '../access-control/decorators/require-permissions.decorator';
 import type { Request } from 'express';
 import { auditContext } from '../audits/audit-context';
+import { BulkIdsDto, type BulkDeleteResult } from '../common/bulk-delete';
 import { UsersService, UserPage, UserWithRoles } from './users.service';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
@@ -71,6 +72,14 @@ export class UsersController {
     @Req() req: Request,
   ): Promise<User> {
     return this.usersService.update(id, dto, auditContext(req));
+  }
+
+  @Post('bulk-delete')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Delete several users: all of them, or none if one cannot be deleted' })
+  @ApiOkResponse({ description: '{ deleted }' })
+  removeMany(@Body() { ids }: BulkIdsDto, @Req() req: Request): Promise<BulkDeleteResult> {
+    return this.usersService.removeMany(ids, auditContext(req));
   }
 
   @Delete(':id')

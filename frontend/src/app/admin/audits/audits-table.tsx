@@ -71,5 +71,5 @@ export function AuditsTable({ audits, facets, activeFilters }: { audits: AuditRe
   }, [facets, activeFilters]);
 
   return <DataTable mode="server" columns={columns} data={audits} getRowId={(a) => String(a.id)}
-    initialHidden={['auditableId', 'tags', 'from', 'to']} emptyMessage="No events match these filters." />;
+    initialHidden={['auditableId', 'tags', 'from', 'to']} emptyMessage="No events match these filters." bulkDelete={null} />;
 }

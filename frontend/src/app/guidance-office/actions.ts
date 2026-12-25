@@ -69,6 +69,14 @@ export async function deleteReferral(id: string, { term, version }: Pick<Referra
   return result.ok ? { ok: true } : toActionError(result);
 }
 
+export async function deleteReferrals(id: string, referrals: Pick<Referral, 'term' | 'version'>[]): Promise<ActionResult> {
+  const result = await api('/guidance/referrals/bulk-delete', {
+    method: 'POST',
+    body: { id, referrals: referrals.map(({ term, version }) => ({ term, version })) },
+  });
+  return result.ok ? { ok: true } : toActionError(result);
+}
+
 export async function generateReport(filters: ReportFilters) {
   return api<{ rows: ReportRow[] }>('/guidance/reports', { method: 'POST', body: filters });
 }

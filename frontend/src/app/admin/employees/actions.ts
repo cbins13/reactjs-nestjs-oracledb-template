@@ -46,3 +46,10 @@ export async function deleteEmployee(id: number): Promise<ActionResult> {
   revalidatePath('/admin/employees');
   return { ok: true };
 }
+
+export async function deleteEmployees(ids: number[]): Promise<ActionResult> {
+  const result = await api('/employees/bulk-delete', { method: 'POST', body: { ids } });
+  // Also after a refusal, which usually means the list on screen is out of date.
+  revalidatePath('/admin/employees');
+  return result.ok ? { ok: true } : toActionError(result);
+}

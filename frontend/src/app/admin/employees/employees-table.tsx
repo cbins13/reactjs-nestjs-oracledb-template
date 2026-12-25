@@ -7,6 +7,7 @@ import { DataTable, type AppColumnDef } from '@/components/data-table/data-table
 import { type AppFeatures } from '@/components/data-table/features';
 import { formatDate } from '@/lib/format';
 import type { EmployeeRecord } from '@/lib/types';
+import { deleteEmployees } from './actions';
 import { EmployeeRowActions } from './employee-dialogs';
 
 const helper = createColumnHelper<AppFeatures, EmployeeRecord>();
@@ -48,5 +49,11 @@ export function EmployeesTable({ employees, canUpdate, canDelete }: {
   ]) as AppColumnDef<EmployeeRecord>[], [canUpdate, canDelete]);
 
   return <DataTable mode="server" columns={columns} data={employees} getRowId={(e) => String(e.id)}
-    initialHidden={['search']} emptyMessage="No employees match your filters." />;
+    initialHidden={['search']} emptyMessage="No employees match your filters."
+    bulkDelete={canDelete ? {
+      noun: ['employee', 'employees'],
+      label: (e) => `${e.name} (${e.employeeNo})`,
+      warning: 'This permanently removes these employee records.',
+      action: (rows) => deleteEmployees(rows.map((e) => e.id)),
+    } : null} />;
 }

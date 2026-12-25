@@ -1,17 +1,15 @@
 'use client';
 
-import { useState, useRef, type FormEvent } from 'react';
+import { useMemo, useState, useRef, type FormEvent } from 'react';
+import { createColumnHelper } from '@tanstack/react-table';
+import {
+  DataTable,
+  type AppColumnDef,
+} from '@/components/data-table/data-table';
+import { type AppFeatures } from '@/components/data-table/features';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { NativeSelect } from '@/components/ui/native-select';
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table';
 import {
   Dialog,
   DialogContent,
@@ -21,7 +19,12 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import type { Staff } from '../admin/queue-types';
-import { saveStaff, deleteStaff, type StaffForm } from './actions';
+import {
+  deleteStaff,
+  deleteStaffEntries,
+  saveStaff,
+  type StaffForm,
+} from './actions';
 
 const TYPES = ['PHYSICIAN', 'DENTIST', 'HSU HEAD', 'NURSE'];
 const FIELDS = [
@@ -30,6 +33,7 @@ const FIELDS = [
   ['middleInitial', 'Middle initial'],
   ['specialization', 'Specialization'],
 ] as const;
+const helper = createColumnHelper<AppFeatures, Staff>();
 const blank: StaffForm = {
   firstName: '',
   lastName: '',
@@ -48,13 +52,6 @@ export function StaffDirectory({
   edit: boolean;
   remove: boolean;
 }) {
-  const [query, setQuery] = useState('');
-  const [sort, setSort] = useState<{
-    field: (typeof FIELDS)[number][0];
-    descending: boolean;
-  }>({ field: 'lastName', descending: false });
-  const [page, setPage] = useState(1);
-  const [size, setSize] = useState(100);
   const [dialog, setDialog] = useState<{
     row: Staff | null;
     deleting?: boolean;
@@ -64,21 +61,6 @@ export function StaffDirectory({
   const [error, setError] = useState('');
   const [done, setDone] = useState('');
   const pending = useRef(false);
-  const term = query.trim().toLowerCase();
-  const filtered = rows
-    .filter((row) =>
-      `${row.lastName} ${row.name} ${row.specialization}`
-        .toLowerCase()
-        .includes(term),
-    )
-    .sort(
-      (a, b) =>
-        (sort.descending ? -1 : 1) *
-          (a[sort.field] ?? '').localeCompare(b[sort.field] ?? '') ||
-        a.id - b.id,
-    );
-  const pages = Math.max(1, Math.ceil(filtered.length / size));
-  const current = Math.min(page, pages);
 
   function open(row: Staff | null, deleting = false) {
     setForm(
@@ -95,6 +77,74 @@ export function StaffDirectory({
     setDone('');
     setDialog({ row, deleting });
   }
+
+  const columns = useMemo(
+    () =>
+      helper.columns([
+        // Not a real column: it only adds the search box.
+        helper.accessor(
+          (row) => `${row.lastName} ${row.name} ${row.specialization}`,
+          {
+            id: 'search',
+            enableSorting: false,
+            enableHiding: false,
+            filterFn: (row, id, value) =>
+              String(row.getValue(id))
+                .toLowerCase()
+                .includes(String(value).trim().toLowerCase()),
+            meta: {
+              filter: {
+                label: 'Search',
+                type: 'text',
+                placeholder: 'Name or specialization',
+              },
+            },
+          },
+        ),
+        ...FIELDS.map(([field, label]) =>
+          helper.accessor((row) => row[field] ?? '', {
+            id: field,
+            header: label,
+            enableHiding: false,
+            sortFn: 'text',
+            cell: ({ getValue }) => getValue() || '—',
+          }),
+        ),
+        ...(edit || remove
+          ? [
+              helper.display({
+                id: 'actions',
+                header: 'Actions',
+                enableSorting: false,
+                enableHiding: false,
+                cell: ({ row: { original: row } }) => (
+                  <div className="space-x-2">
+                    {edit && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => open(row)}
+                      >
+                        Edit
+                      </Button>
+                    )}
+                    {remove && (
+                      <Button
+                        size="sm"
+                        variant="destructive"
+                        onClick={() => open(row, true)}
+                      >
+                        Delete
+                      </Button>
+                    )}
+                  </div>
+                ),
+              }),
+            ]
+          : []),
+      ]) as AppColumnDef<Staff>[],
+    [edit, remove],
+  );
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -124,128 +174,29 @@ export function StaffDirectory({
 
   return (
     <section className="space-y-4">
-      <div className="flex flex-wrap items-center gap-3">
-        <Input
-          className="w-64"
-          aria-label="Search staff"
-          placeholder="Search staff…"
-          value={query}
-          onChange={(e) => {
-            setQuery(e.target.value);
-            setPage(1);
-          }}
-        />
-        {create && <Button onClick={() => open(null)}>Add Doctor</Button>}
-      </div>
-      <div className="rounded-xl border bg-card">
-        <Table>
-          <TableHeader>
-            <TableRow>
-              {FIELDS.map(([field, label]) => (
-                <TableHead
-                  key={field}
-                  aria-sort={
-                    sort.field === field
-                      ? sort.descending
-                        ? 'descending'
-                        : 'ascending'
-                      : undefined
-                  }
-                >
-                  <button
-                    type="button"
-                    className="rounded p-1 hover:bg-muted"
-                    onClick={() => {
-                      setSort({
-                        field,
-                        descending: sort.field === field && !sort.descending,
-                      });
-                      setPage(1);
-                    }}
-                  >
-                    {label}
-                  </button>
-                </TableHead>
-              ))}
-              {(edit || remove) && <TableHead>Actions</TableHead>}
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {filtered.length === 0 && (
-              <TableRow>
-                <TableCell
-                  colSpan={edit || remove ? 5 : 4}
-                  className="h-20 text-center text-muted-foreground"
-                >
-                  {term ? 'No matching staff.' : 'No staff entries yet.'}
-                </TableCell>
-              </TableRow>
-            )}
-            {filtered.slice((current - 1) * size, current * size).map((row) => (
-              <TableRow key={row.id}>
-                {FIELDS.map(([field]) => (
-                  <TableCell key={field}>{row[field] || '—'}</TableCell>
-                ))}
-                {(edit || remove) && (
-                  <TableCell className="space-x-2">
-                    {edit && (
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => open(row)}
-                      >
-                        Edit
-                      </Button>
-                    )}
-                    {remove && (
-                      <Button
-                        size="sm"
-                        variant="destructive"
-                        onClick={() => open(row, true)}
-                      >
-                        Delete
-                      </Button>
-                    )}
-                  </TableCell>
-                )}
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      </div>
-      <div className="flex flex-wrap items-center gap-3 text-sm">
-        <label className="flex items-center gap-2">
-          Rows per page{' '}
-          <NativeSelect
-            value={size}
-            onChange={(e) => {
-              setSize(Number(e.target.value));
-              setPage(1);
-            }}
-          >
-            {[10, 25, 50, 100].map((option) => (
-              <option key={option}>{option}</option>
-            ))}
-          </NativeSelect>
-        </label>
-        <span className="ml-auto">
-          Page {current} of {pages}
-        </span>
-        <Button
-          variant="outline"
-          disabled={current <= 1}
-          onClick={() => setPage(current - 1)}
-        >
-          Previous
-        </Button>
-        <Button
-          variant="outline"
-          disabled={current >= pages}
-          onClick={() => setPage(current + 1)}
-        >
-          Next
-        </Button>
-      </div>
+      {create && <Button onClick={() => open(null)}>Add Doctor</Button>}
+      <DataTable
+        mode="client"
+        columns={columns}
+        data={rows}
+        getRowId={(row) => String(row.id)}
+        initialHidden={['search']}
+        pageSize={100}
+        pageSizes={[10, 25, 50, 100]}
+        emptyMessage={rows.length ? 'No matching staff.' : 'No staff entries yet.'}
+        bulkDelete={
+          remove
+            ? {
+                noun: ['staff entry', 'staff entries'],
+                label: (row) => `${row.name} (${row.specialization})`,
+                warning:
+                  'This removes them from the directory. Tickets already assigned to them keep the name.',
+                action: (selected) =>
+                  deleteStaffEntries(selected.map((row) => row.id)),
+              }
+            : null
+        }
+      />
       <Dialog
         open={Boolean(dialog)}
         onOpenChange={(value) => {

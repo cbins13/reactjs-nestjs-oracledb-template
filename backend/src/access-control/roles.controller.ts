@@ -11,6 +11,7 @@ import {
 } from '@nestjs/swagger';
 import type { Request } from 'express';
 import { auditContext } from '../audits/audit-context';
+import { BulkIdsDto, type BulkDeleteResult } from '../common/bulk-delete';
 import { RequirePermissions } from './decorators/require-permissions.decorator';
 import { CreateRoleDto, SetUserRolesDto, UpdateRoleDto } from './dto/role.dto';
 import { Permission } from './entities/permission.entity';
@@ -50,6 +51,15 @@ export class RolesController {
   @ApiNotFoundResponse({ description: 'Role not found' })
   update(@Param('id', ParseIntPipe) id: number, @Body() dto: UpdateRoleDto, @Req() req: Request): Promise<RoleView> {
     return this.roles.update(id, dto, auditContext(req));
+  }
+
+  @Post('bulk-delete')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Delete several roles: all of them, or none if one is built in or still assigned' })
+  @ApiOkResponse({ description: '{ deleted }' })
+  @ApiConflictResponse({ description: 'A role is still assigned to users' })
+  removeMany(@Body() { ids }: BulkIdsDto, @Req() req: Request): Promise<BulkDeleteResult> {
+    return this.roles.removeMany(ids, auditContext(req));
   }
 
   @Delete(':id')

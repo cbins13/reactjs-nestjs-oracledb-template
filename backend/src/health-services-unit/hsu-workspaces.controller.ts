@@ -7,8 +7,12 @@ import {
   ParseIntPipe,
   Post,
   Put,
+  Req,
 } from "@nestjs/common";
 import { RequirePermissions } from "../access-control/decorators/require-permissions.decorator";
+import type { Request } from "express";
+import { auditContext } from "../audits/audit-context";
+import { BulkIdsDto } from "../common/bulk-delete";
 import { ReportInput, StaffInput } from "./hsu-workspaces.dto";
 import { HsuWorkspacesService } from "./hsu-workspaces.service";
 
@@ -30,8 +34,15 @@ export class HsuWorkspacesController {
 
   @RequirePermissions("hsu.directory.delete")
   @Delete("doctors/:id")
-  remove(@Param("id", ParseIntPipe) id: number) {
-    return this.service.removeStaff(id);
+  remove(@Param("id", ParseIntPipe) id: number, @Req() req: Request) {
+    return this.service.removeStaff(id, auditContext(req));
+  }
+
+  @RequirePermissions("hsu.directory.delete")
+  @Post("doctors/bulk-delete")
+  @HttpCode(200)
+  removeMany(@Body() { ids }: BulkIdsDto, @Req() req: Request) {
+    return this.service.removeManyStaff(ids, auditContext(req));
   }
 
   @RequirePermissions("hsu.reports.view")

@@ -68,7 +68,7 @@ function StudentComments({ student, canCreate, canEdit }: Access & { student: St
       {canCreate && <Button onClick={() => { setSaved(''); setDialog({}); }}>Add new comment</Button>}
       <FormSuccess message={saved} />
       <DataTable mode="client" columns={columns} data={comments} getRowId={(comment) => `${comment.term}-${comment.categoryCode}`}
-        emptyMessage="This student has no Guidance Office comments." />
+        emptyMessage="This student has no Guidance Office comments." bulkDelete={null} />
       {dialog && (
         <CommentDialog student={student} comment={dialog.comment} categories={categories} onClose={() => setDialog(null)}
           onSaved={() => { setDialog(null); setSaved(dialog.comment ? 'Comment updated.' : 'Comment added.'); reload(true); }} />

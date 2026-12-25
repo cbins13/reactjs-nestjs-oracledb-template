@@ -1,8 +1,10 @@
 import { ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { In, Repository } from 'typeorm';
 import { AuditContext } from '../audits/audit-context';
 import { AuditsService } from '../audits/audits.service';
+import { assertAllFound, type BulkDeleteResult } from '../common/bulk-delete';
+import { TransactionService } from '../database/transaction.service';
 import { User } from '../users/entities/user.entity';
 import { CreateEmployeeDto, ListEmployeesQueryDto, UpdateEmployeeDto } from './employee.dto';
 import { Employee } from './employee.entity';
@@ -33,6 +35,7 @@ export class EmployeesService {
     @InjectRepository(Employee) private readonly repo: Repository<Employee>,
     @InjectRepository(User) private readonly users: Repository<User>,
     private readonly audits: AuditsService,
+    private readonly tx: TransactionService,
   ) {}
 
   /** The signed-in person's organization. Every query below is limited to it. */
@@ -113,5 +116,22 @@ export class EmployeesService {
     const oldValues = snapshot(employee);
     await this.repo.remove(employee);
     await this.audits.log(ctx, { event: 'deleted', auditableType: AUDIT_TYPE, auditableId: id, oldValues });
+  }
+
+  /** Deletes every employee given, or none of them. */
+  async removeMany(ids: number[], ctx: AuditContext): Promise<BulkDeleteResult> {
+    const organizationId = await this.organizationOf(ctx);
+    const deleted = await this.tx.run(async (manager) => {
+      const where = { id: In(ids), organizationId };
+      const employees = await manager.find(Employee, { where, order: { id: 'ASC' }, lock: { mode: 'pessimistic_write' } });
+      assertAllFound(ids.length, employees.length, 'employees');
+      await manager.delete(Employee, where);
+      return employees;
+    });
+    // After the commit, so a delete that was rolled back is never logged.
+    for (const employee of deleted) {
+      await this.audits.log(ctx, { event: 'deleted', auditableType: AUDIT_TYPE, auditableId: employee.id, oldValues: snapshot(employee) });
+    }
+    return { deleted: deleted.length };
   }
 }

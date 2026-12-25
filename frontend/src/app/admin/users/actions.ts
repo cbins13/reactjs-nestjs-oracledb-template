@@ -82,3 +82,10 @@ export async function setUserRoles(id: number, roleIds: number[]): Promise<Actio
   revalidatePath('/admin/users');
   return { ok: true };
 }
+
+export async function deleteUsers(ids: number[]): Promise<ActionResult> {
+  const result = await api('/users/bulk-delete', { method: 'POST', body: { ids } });
+  // Also after a refusal, which usually means the list on screen is out of date.
+  revalidatePath('/admin/users');
+  return result.ok ? { ok: true } : toActionError(result);
+}

@@ -3,6 +3,7 @@ import { ApiBearerAuth, ApiCreatedResponse, ApiForbiddenResponse, ApiNoContentRe
 import type { Request } from 'express';
 import { RequirePermissions } from '../access-control/decorators/require-permissions.decorator';
 import { auditContext } from '../audits/audit-context';
+import { BulkIdsDto, type BulkDeleteResult } from '../common/bulk-delete';
 import { CreateEmployeeDto, ListEmployeesQueryDto, UpdateEmployeeDto } from './employee.dto';
 import { Employee } from './employee.entity';
 import { EmployeePage, EmployeesService } from './employees.service';
@@ -43,6 +44,15 @@ export class EmployeesController {
   @ApiOkResponse({ type: Employee })
   update(@Param('id', ParseIntPipe) id: number, @Body() dto: UpdateEmployeeDto, @Req() req: Request): Promise<Employee> {
     return this.employees.update(id, dto, auditContext(req));
+  }
+
+  @Post('bulk-delete')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermissions('employees.delete')
+  @ApiOperation({ summary: 'Delete several employees: all of them, or none if one cannot be deleted' })
+  @ApiOkResponse({ description: '{ deleted }' })
+  removeMany(@Body() { ids }: BulkIdsDto, @Req() req: Request): Promise<BulkDeleteResult> {
+    return this.employees.removeMany(ids, auditContext(req));
   }
 
   @Delete(':id')

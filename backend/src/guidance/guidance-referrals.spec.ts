@@ -4,7 +4,7 @@ import { validateSync } from 'class-validator';
 import { PERMISSIONS_KEY } from '../access-control/access-control.constants';
 import type { AuditsService } from '../audits/audits.service';
 import { GuidanceReferralsController } from './guidance-referrals.controller';
-import { CreateReferralDto, UpdateReferralDto } from './guidance-referrals.dto';
+import { BulkDeleteReferralsDto, CreateReferralDto, UpdateReferralDto } from './guidance-referrals.dto';
 import type { GuidanceDatabase } from './guidance-database';
 import { GuidanceReferralsService } from './guidance-referrals.service';
 
@@ -127,6 +127,21 @@ describe('student referrals', () => {
     expect(query.mock.calls.filter(([sql]) => sql.startsWith('DELETE'))).toHaveLength(8);
   });
 
+  it('deletes several referrals, or refuses and names the one that is gone or changed', async () => {
+    const { service, query, version, log } = setup();
+    const current = await version();
+    await expect(service.removeMany({ id: ID, referrals: [{ term: '20262', version: current }] }, {})).resolves.toEqual({ deleted: 1 });
+    expect(query.mock.calls.filter(([sql]) => sql.startsWith('DELETE'))).toHaveLength(8);
+    expect(log).toHaveBeenCalledTimes(1);
+
+    log.mockClear();
+    const missing = service.removeMany({ id: ID, referrals: [{ term: '20263', version: 'x' }, { term: '20262', version: current }] }, {});
+    await expect(missing).rejects.toThrow('the 20263 referral no longer exists');
+    const changed = service.removeMany({ id: ID, referrals: [{ term: '20262', version: 'x' }] }, {});
+    await expect(changed).rejects.toThrow('someone else changed the 20262 referral');
+    expect(log).not.toHaveBeenCalled();
+  });
+
   it('explains a duplicate term and passes other failures on without an audit row', async () => {
     const duplicate = setup({ failure: [/^INSERT INTO "REFERAL"/, new Error('ORA-00001: unique')] });
     await expect(duplicate.service.create(input, {})).rejects.toThrow(ConflictException);
@@ -147,12 +162,17 @@ describe('student referrals', () => {
     expect(errors(CreateReferralDto, input)).toEqual([]);
     expect(errors(CreateReferralDto, { ...input, id: 'abc', date: '08/14/2026', reasons: ['1'], bases: null, academicDifficulty: '0', otherRemarks: 1 }).sort()).toEqual(['academicDifficulty', 'bases', 'date', 'id', 'otherRemarks', 'reasons']);
     expect(errors(UpdateReferralDto, input).sort()).toEqual(['originalTerm', 'version']);
+    const key = { term: '20262', version: 'x' };
+    expect(errors(BulkDeleteReferralsDto, { id: ID, referrals: [key] })).toEqual([]);
+    for (const referrals of [[], [key, key], [{ term: '20262' }], [null], undefined]) {
+      expect(errors(BulkDeleteReferralsDto, { id: ID, referrals })).toEqual(['referrals']);
+    }
   });
 
   it('requires the matching permission for each operation', () => {
-    const { create, update, remove } = GuidanceReferralsController.prototype;
-    expect([GuidanceReferralsController, create, update, remove].map((target) => Reflect.getMetadata(PERMISSIONS_KEY, target))).toEqual(
-      ['view', 'create', 'edit', 'delete'].map((action) => [`guidance.referrals.${action}`]),
+    const { create, update, remove, removeMany } = GuidanceReferralsController.prototype;
+    expect([GuidanceReferralsController, create, update, remove, removeMany].map((target) => Reflect.getMetadata(PERMISSIONS_KEY, target))).toEqual(
+      ['view', 'create', 'edit', 'delete', 'delete'].map((action) => [`guidance.referrals.${action}`]),
     );
   });
 });

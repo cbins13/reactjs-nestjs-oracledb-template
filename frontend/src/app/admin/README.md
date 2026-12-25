@@ -10,7 +10,7 @@ This guide builds an **Employee records** page: a table with search, a filter, s
 | `employees.view` | The table |
 | `employees.create` | The **New employee** button |
 | `employees.update` | **Edit** in each row's menu |
-| `employees.delete` | **Delete** in each row's menu |
+| `employees.delete` | **Delete** in each row's menu, and checkboxes to delete several at once |
 
 The page itself needs `employees.view`, so give it to every role that has any of the others.
 
@@ -27,6 +27,7 @@ The page itself needs `employees.view`, so give it to every role that has any of
 | `POST /employees` | `@RequirePermissions('employees.create')` | The new record |
 | `PATCH /employees/:id` | `@RequirePermissions('employees.update')` | The changed record |
 | `DELETE /employees/:id` | `@RequirePermissions('employees.delete')` | Nothing (204) |
+| `POST /employees/bulk-delete` | `@RequirePermissions('employees.delete')` | `{ deleted }` |
 
 `GET /employees` must accept `search`, `status`, `sort`, `dir`, `page` and `limit`.
 
@@ -130,6 +131,7 @@ import { DataTable, type AppColumnDef } from '@/components/data-table/data-table
 import { type AppFeatures } from '@/components/data-table/features';
 import { formatDate } from '@/lib/format';
 import type { EmployeeRecord } from '@/lib/types';
+import { deleteEmployees } from './actions'; // CRUD
 import { EmployeeRowActions } from './employee-dialogs'; // CRUD
 
 const helper = createColumnHelper<AppFeatures, EmployeeRecord>();
@@ -171,7 +173,13 @@ export function EmployeesTable({ employees, canUpdate, canDelete }: {
   ]) as AppColumnDef<EmployeeRecord>[], [canUpdate, canDelete]);
 
   return <DataTable mode="server" columns={columns} data={employees} getRowId={(e) => String(e.id)}
-    initialHidden={['search']} emptyMessage="No employees match your filters." />;
+    initialHidden={['search']} emptyMessage="No employees match your filters."
+    bulkDelete={canDelete ? {
+      noun: ['employee', 'employees'],
+      label: (e) => `${e.name} (${e.employeeNo})`,
+      warning: 'This permanently removes these employee records.',
+      action: (rows) => deleteEmployees(rows.map((e) => e.id)),
+    } : null} />;
 }
 ```
 
@@ -182,6 +190,11 @@ How the table options work:
 - **`meta.filter`** adds a filter above the table. Its type is `text`, `select` or `date`. A new filter must also be read in `page.tsx`, sent to the API, and added to the `Pagination` query.
 - **`initialHidden`** lists columns that start hidden. People can show them from the **Columns** menu, unless `enableHiding` is false.
 - **`mode="server"`** means the API sorts, filters and pages. For a short list that loads all at once, use `mode="client"`, as the Roles page does.
+- **`bulkDelete` is required**, so every table decides. Pass `null` for a read-only table, or when this person may not delete. Otherwise it adds the checkboxes, the **Delete selected** button and the confirmation:
+  - `noun` and `label` name the records on screen, and `warning` says what is lost.
+  - `action` receives the selected rows. It must delete all of them or none.
+  - `blocked` (optional) returns why a row cannot be selected, as the Users and Roles pages do. The API must check the same rule.
+  - `onSettled` (optional) reloads rows that the table's own component fetched, as the Referrals page does.
 
 ## 4. Create the actions (CRUD)
 
@@ -234,6 +247,13 @@ export async function deleteEmployee(id: number): Promise<ActionResult> {
   if (!result.ok) return toActionError(result);
   revalidatePath('/admin/employees');
   return { ok: true };
+}
+
+export async function deleteEmployees(ids: number[]): Promise<ActionResult> {
+  const result = await api('/employees/bulk-delete', { method: 'POST', body: { ids } });
+  // Also after a refusal, which usually means the list on screen is out of date.
+  revalidatePath('/admin/employees');
+  return result.ok ? { ok: true } : toActionError(result);
 }
 ```
 
@@ -414,8 +434,8 @@ Then create three test users and sign in as each one. Do not test only as a `sup
 | Sign in as | Expect |
 |---|---|
 | A user with no employee permissions | No menu link. Opening `/admin/employees` directly shows "You don't have access". |
-| `employee-viewer` | The table, with no **New employee** button and no row menus |
-| `employee-admin` | The table, **New employee**, **Edit** and **Delete** |
+| `employee-viewer` | The table, with no **New employee** button, row menus or checkboxes |
+| `employee-admin` | The table, **New employee**, **Edit**, **Delete**, and checkboxes with **Delete selected** |
 
 Finally, check that the API refuses the viewer too. In Swagger (`http://localhost:3000/docs`), sign in as the viewer and try `DELETE /employees/{id}` on a test record. It must return 403. If it succeeds, that endpoint is missing `@RequirePermissions`.
 

@@ -3,7 +3,8 @@ import { BadRequestException, ConflictException, Injectable, NotFoundException }
 import { EntityManager } from 'typeorm';
 import { AuditContext } from '../audits/audit-context';
 import { AuditsService } from '../audits/audits.service';
-import { CreateReferralDto, DeleteReferralDto, UpdateReferralDto } from './guidance-referrals.dto';
+import type { BulkDeleteResult } from '../common/bulk-delete';
+import { BulkDeleteReferralsDto, CreateReferralDto, DeleteReferralDto, UpdateReferralDto } from './guidance-referrals.dto';
 import { GuidanceDatabase } from './guidance-database';
 import { guidanceTable as table, type GuidanceTable } from './guidance-tables';
 
@@ -172,11 +173,35 @@ export class GuidanceReferralsService {
   async remove({ id, term, version }: DeleteReferralDto, ctx: AuditContext): Promise<{ success: true }> {
     await this.db.run(async (manager) => {
       await this.lock(manager, id, term, version);
-      await this.deleteDetails(manager, id, term);
-      await manager.query(`DELETE FROM ${table('REFERAL')} WHERE IDNO = :1 AND TERM = :2`, [id, term]);
+      await this.deleteReferral(manager, id, term);
     });
     await this.audit(ctx, 'deleted', id, term);
     return { success: true };
+  }
+
+  /** Deletes every referral given, or none of them. */
+  async removeMany({ id, referrals }: BulkDeleteReferralsDto, ctx: AuditContext): Promise<BulkDeleteResult> {
+    // One fixed order, so two requests for the same referrals wait for each other instead of deadlocking.
+    const ordered = [...referrals].sort((a, b) => a.term.localeCompare(b.term));
+    await this.db.run(async (manager) => {
+      for (const { term, version } of ordered) {
+        try {
+          await this.lock(manager, id, term, version);
+        } catch (error) {
+          if (error instanceof NotFoundException) throw new NotFoundException(`Nothing was deleted, because the ${term} referral no longer exists.`);
+          if (error instanceof ConflictException) throw new ConflictException(`Nothing was deleted, because someone else changed the ${term} referral.`);
+          throw error;
+        }
+        await this.deleteReferral(manager, id, term);
+      }
+    });
+    for (const { term } of ordered) await this.audit(ctx, 'deleted', id, term);
+    return { deleted: ordered.length };
+  }
+
+  private async deleteReferral(manager: EntityManager, id: string, term: string): Promise<void> {
+    await this.deleteDetails(manager, id, term);
+    await manager.query(`DELETE FROM ${table('REFERAL')} WHERE IDNO = :1 AND TERM = :2`, [id, term]);
   }
 
   /** Locks the header, which every write goes through, then checks that the user saw the current referral. */

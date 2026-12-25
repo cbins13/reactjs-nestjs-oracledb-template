@@ -8,7 +8,7 @@ import { type AppFeatures } from '@/components/data-table/features';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { DeleteIcon, EditIcon, RefreshIcon, ShowIcon } from '@/lib/icons';
-import { loadReferrals } from '../actions';
+import { deleteReferrals, loadReferrals } from '../actions';
 import { StudentWorkspace } from '../student-workspace';
 import { termLabel } from '../term';
 import type { Referral, ReferralOptions, StudentSummary } from '../types';
@@ -81,7 +81,14 @@ function StudentReferrals({ student, ...access }: Access & { student: StudentSum
         </div>
       )}
       <FormSuccess message={saved} />
-      <DataTable mode="client" columns={columns} data={referrals} getRowId={({ term }) => term} emptyMessage="This student has no Guidance Office referrals." />
+      <DataTable mode="client" columns={columns} data={referrals} getRowId={({ term }) => term} emptyMessage="This student has no Guidance Office referrals."
+        bulkDelete={canDelete ? {
+          noun: ['referral', 'referrals'],
+          label: ({ term }) => `${term} (${termLabel(term)})`,
+          warning: `This permanently deletes these referrals of ${student.firstName} ${student.lastName}, ${student.idNumber}. Comments and student records are not affected.`,
+          action: (rows) => deleteReferrals(student.idNumber, rows),
+          onSettled: () => { setSaved(''); reload(true); },
+        } : null} />
 
       {(dialog?.type === 'add' || dialog?.type === 'edit') && (
         <ReferralForm student={student} data={data.data} referral={dialog.type === 'edit' ? dialog.referral : undefined}

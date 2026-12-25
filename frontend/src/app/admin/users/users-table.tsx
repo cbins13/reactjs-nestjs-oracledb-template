@@ -8,6 +8,7 @@ import { DataTable, type AppColumnDef } from '@/components/data-table/data-table
 import { type AppFeatures } from '@/components/data-table/features';
 import { formatDate, initials } from '@/lib/format';
 import type { RoleRecord, UserRecord } from '@/lib/types';
+import { deleteUsers } from './actions';
 import { UserRowActions } from './user-row-actions';
 
 const helper = createColumnHelper<AppFeatures, UserRecord>();
@@ -72,5 +73,12 @@ export function UsersTable({ users, roles, roleNames, currentUserId, canViewAudi
   ]) as AppColumnDef<UserRecord>[], [roles, roleNames, currentUserId, canViewAudits]);
 
   return <DataTable mode="server" columns={columns} data={users} getRowId={(u) => String(u.id)}
-    initialHidden={['username', 'email', 'search', 'status', 'role']} emptyMessage="No users match your filters." />;
+    initialHidden={['username', 'email', 'search', 'status', 'role']} emptyMessage="No users match your filters."
+    bulkDelete={{
+      noun: ['user', 'users'],
+      label: (u) => `${u.displayname} (@${u.username})`,
+      blocked: (u) => (u.id === currentUserId ? 'You cannot delete your own account' : undefined),
+      warning: 'This permanently removes these accounts and their access. The audit history is kept.',
+      action: (rows) => deleteUsers(rows.map((u) => u.id)),
+    }} />;
 }

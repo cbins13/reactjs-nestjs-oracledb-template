@@ -7,6 +7,7 @@ import { AdminNav, type NavItem, type NavLink } from '@/components/admin/admin-n
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { ThemeToggle } from '@/components/theme/theme-toggle';
 import { Button } from '@/components/ui/button';
+import { Toaster } from '@/components/ui/toaster';
 import { apiOrThrow } from '@/lib/api';
 import { initials } from '@/lib/format';
 import { can } from '@/lib/permissions';
@@ -78,6 +79,7 @@ export default async function WorkspaceLayout({ children }: { children: ReactNod
       <main className="min-w-0 px-6 py-8 md:px-10">
         <div className="mx-auto max-w-6xl space-y-6">{children}</div>
       </main>
+      <Toaster />
     </div>
   );
 }
