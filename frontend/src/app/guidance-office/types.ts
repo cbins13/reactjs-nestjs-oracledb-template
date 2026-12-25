@@ -58,6 +58,7 @@ export type ReferralInput = Record<ReferralGroup, number[]> & {
   counselor: string | null;
   academicDifficulty: boolean;
   otherReasons: string | null;
+  otherRemarks: string | null;
   prelimSubmitted: boolean;
   prelimPerformance: string | null;
   prelimAbsences: string | null;
@@ -66,7 +67,7 @@ export type ReferralInput = Record<ReferralGroup, number[]> & {
   midtermAbsences: string | null;
 };
 
-export type Referral = ReferralInput & { courseYear: string | null; otherRemarks: string | null; version: string };
+export type Referral = ReferralInput & { courseYear: string | null; version: string };
 export type ReferralOption = { code: number; description: string; label: string };
 export type ReferralOptions = Record<ReferralGroup, ReferralOption[]>;
 export type Enrollment = Pick<Referral, 'term' | 'degreeCode' | 'yearLevel' | 'courseYear'>;

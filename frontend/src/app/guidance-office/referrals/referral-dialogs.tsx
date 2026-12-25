@@ -46,7 +46,7 @@ export function ReferralDetailsDialog({ student, referral, options, onClose }: {
           <Detail label="Midterm: reasons for academic performance">{referral.midtermPerformance}</Detail>
           <Detail label="Prelim: reasons for absences">{referral.prelimAbsences}</Detail>
           <Detail label="Midterm: reasons for absences">{referral.midtermAbsences}</Detail>
-          {referral.otherRemarks && <Detail label="Other remarks">{referral.otherRemarks}</Detail>}
+          <Detail label="Remarks">{referral.otherRemarks}</Detail>
         </dl>
       </DialogContent>
     </Dialog>

@@ -12,7 +12,7 @@ const ID = '0123456';
 const input = {
   id: ID, term: '20271', degreeCode: 'ZIT', yearLevel: 2, date: '2026-08-14', referredBy: ' Dean ', counselor: '',
   reasons: [1, 3], reasonsGiven: [2], recommendations: [7], bases: [],
-  academicDifficulty: true, otherReasons: 'Private', prelimSubmitted: true, prelimPerformance: null, prelimAbsences: null,
+  academicDifficulty: true, otherReasons: 'Private', otherRemarks: ' Follow up ', prelimSubmitted: true, prelimPerformance: null, prelimAbsences: null,
   midtermSubmitted: false, midtermPerformance: null, midtermAbsences: null,
 };
 
@@ -50,7 +50,7 @@ describe('student referrals', () => {
   it('writes the header and every detail table', async () => {
     const { service, writes } = setup();
     await service.create(input, {});
-    expect(writes('INSERT INTO "REFERAL"')).toEqual([[ID, '20271', 'Dean', null, '2026-08-14', 'ZIT', 2]]);
+    expect(writes('INSERT INTO "REFERAL"')).toEqual([[ID, '20271', 'Dean', null, '2026-08-14', 'ZIT', 2, 'Follow up']]);
     expect(writes('INSERT INTO "REF_REASON" ')).toEqual([[ID, '20271', 1, null, 'Private']]);
     expect(writes('INSERT INTO "REF_REF"')).toEqual([[ID, '20271', 1], [ID, '20271', 3]]);
     expect(writes('INSERT INTO "REF_REASON_G"')).toEqual([[ID, '20271', 2]]);
@@ -61,7 +61,7 @@ describe('student referrals', () => {
   });
 
   it('moves every detail to the new term and keeps what the form does not show', async () => {
-    const { service, writes, version, query, log } = setup();
+    const { service, writes, version, log } = setup();
     await service.update({ ...input, recommendations: [7, 8], originalTerm: '20262', version: await version() }, {});
     for (const name of ['REF_REASON', 'REF_REF', 'REF_REASON_G', 'REF_RECOMMEND', 'REF_BASIS', 'REF_OTHERREMARKS']) {
       expect(writes(`DELETE FROM "${name}" `)).toEqual([[ID, '20262'], [ID, '20271']]);
@@ -69,8 +69,17 @@ describe('student referrals', () => {
     expect(writes('DELETE FROM "REF_OTHERREMARKS_SUBMIT"')).toEqual([[123456, '20262'], [123456, '20271']]);
     expect(writes('INSERT INTO "REF_REASON" ')[0]?.[3]).toBe(5);
     expect(writes('INSERT INTO "REF_RECOMMEND"')).toEqual([[ID, '20271', 7, 'SHIFT TO NURSING'], [ID, '20271', 8, 'BSIT 2']]);
-    expect(query.mock.calls.some(([sql]) => /^UPDATE.*REFREMARKS/s.test(sql))).toBe(false);
+    expect(writes('UPDATE "REFERAL"')).toEqual([['20271', 'Dean', null, '2026-08-14', 'ZIT', 2, 'Follow up', ID, '20262']]);
     expect(log).toHaveBeenCalledWith({}, { event: 'updated', auditableType: 'StudentReferral', auditableId: `${ID}/20271`, tags: 'guidance', oldValues: { term: '20262' }, newValues: { term: '20271' } });
+  });
+
+  it('lists the stored remarks and clears them when blank', async () => {
+    const { service, writes, query } = setup();
+    const [referral] = (await service.list(ID)).referrals;
+    expect(referral.otherRemarks).toBe('Kept');
+    await service.update({ ...input, otherRemarks: ' ', originalTerm: '20262', version: referral.version }, {});
+    expect(writes('UPDATE "REFERAL"')[0]?.[6]).toBeNull();
+    expect(query.mock.calls.find(([sql]) => sql.startsWith('UPDATE'))?.[0]).toContain('REFREMARKS = :7');
   });
 
   it('refreshes recommendation remarks that only repeat the old course and year', async () => {
@@ -128,13 +137,15 @@ describe('student referrals', () => {
 
   it('limits text by bytes', async () => {
     await expect(setup().service.create({ ...input, counselor: 'ñ'.repeat(16) }, {})).rejects.toThrow('Counselor is too long');
+    await expect(setup().service.create({ ...input, otherRemarks: 'ñ'.repeat(1000) }, {})).resolves.toEqual({ success: true });
+    await expect(setup().service.create({ ...input, otherRemarks: 'ñ'.repeat(1001) }, {})).rejects.toThrow('The remarks text is too long');
     await expect(setup().service.create({ ...input, prelimAbsences: 'x'.repeat(151) }, {})).rejects.toThrow(BadRequestException);
   });
 
   it('validates the request', () => {
     const errors = (type: new () => object, value: object) => validateSync(plainToInstance(type, value)).map(({ property }) => property);
     expect(errors(CreateReferralDto, input)).toEqual([]);
-    expect(errors(CreateReferralDto, { ...input, id: 'abc', date: '08/14/2026', reasons: ['1'], bases: null, academicDifficulty: '0' }).sort()).toEqual(['academicDifficulty', 'bases', 'date', 'id', 'reasons']);
+    expect(errors(CreateReferralDto, { ...input, id: 'abc', date: '08/14/2026', reasons: ['1'], bases: null, academicDifficulty: '0', otherRemarks: 1 }).sort()).toEqual(['academicDifficulty', 'bases', 'date', 'id', 'otherRemarks', 'reasons']);
     expect(errors(UpdateReferralDto, input).sort()).toEqual(['originalTerm', 'version']);
   });
 

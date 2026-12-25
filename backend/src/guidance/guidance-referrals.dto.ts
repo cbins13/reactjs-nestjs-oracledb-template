@@ -55,6 +55,10 @@ export class CreateReferralDto extends IntersectionType(StudentIdDto, ReferralSe
   @IsOptional() @IsString()
   otherReasons?: string | null;
 
+  @ApiPropertyOptional({ type: String, nullable: true, description: 'REFERAL.REFREMARKS. Up to 2000 bytes' })
+  @IsOptional() @IsString()
+  otherRemarks?: string | null;
+
   @ApiProperty({ description: 'The prelim grade was submitted' })
   @IsBoolean()
   prelimSubmitted: boolean;

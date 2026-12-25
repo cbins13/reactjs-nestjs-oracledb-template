@@ -45,7 +45,7 @@ export interface Referral extends Record<Group, number[]> {
   courseYear: string | null;
   referredBy: string | null;
   counselor: string | null;
-  /** REFERAL.REFREMARKS. Shown, but no form changes it. */
+  /** REFERAL.REFREMARKS */
   otherRemarks: string | null;
   academicDifficulty: boolean;
   otherReasons: string | null;
@@ -97,6 +97,7 @@ function cleanDetails(input: CreateReferralDto) {
     referredBy: cleanText(input.referredBy, 30, 'Referred by'),
     counselor: cleanText(input.counselor, 30, 'Counselor'),
     otherReasons: cleanText(input.otherReasons, 1000, 'The other reasons text'),
+    otherRemarks: cleanText(input.otherRemarks, 2000, 'The remarks text'),
     prelimPerformance: cleanText(input.prelimPerformance, 150, 'The prelim academic performance text'),
     prelimAbsences: cleanText(input.prelimAbsences, 150, 'The prelim absences text'),
     midtermPerformance: cleanText(input.midtermPerformance, 150, 'The midterm academic performance text'),
@@ -138,9 +139,9 @@ export class GuidanceReferralsService {
       const course = await this.validate(manager, input);
       await writeHeader(
         manager.query(
-          `INSERT INTO ${table('REFERAL')} (IDNO, TERM, REF_BY, COUNSELOR, REFDATE, DEG_CD, YEAR)
-           VALUES (:1, :2, :3, :4, TO_DATE(:5, 'YYYY-MM-DD'), :6, :7)`,
-          [input.id, input.term, details.referredBy, details.counselor, input.date, input.degreeCode, input.yearLevel],
+          `INSERT INTO ${table('REFERAL')} (IDNO, TERM, REF_BY, COUNSELOR, REFDATE, DEG_CD, YEAR, REFREMARKS)
+           VALUES (:1, :2, :3, :4, TO_DATE(:5, 'YYYY-MM-DD'), :6, :7, :8)`,
+          [input.id, input.term, details.referredBy, details.counselor, input.date, input.degreeCode, input.yearLevel, details.otherRemarks],
         ),
       );
       await this.replaceDetails(manager, input, details, course);
@@ -156,9 +157,9 @@ export class GuidanceReferralsService {
       const course = await this.validate(manager, input, stored.referral);
       await writeHeader(
         manager.query(
-          `UPDATE ${table('REFERAL')} SET TERM = :1, REF_BY = :2, COUNSELOR = :3, REFDATE = TO_DATE(:4, 'YYYY-MM-DD'), DEG_CD = :5, YEAR = :6
-           WHERE IDNO = :7 AND TERM = :8`,
-          [input.term, details.referredBy, details.counselor, input.date ?? null, input.degreeCode ?? null, input.yearLevel ?? null, input.id, input.originalTerm],
+          `UPDATE ${table('REFERAL')} SET TERM = :1, REF_BY = :2, COUNSELOR = :3, REFDATE = TO_DATE(:4, 'YYYY-MM-DD'), DEG_CD = :5, YEAR = :6, REFREMARKS = :7
+           WHERE IDNO = :8 AND TERM = :9`,
+          [input.term, details.referredBy, details.counselor, input.date ?? null, input.degreeCode ?? null, input.yearLevel ?? null, details.otherRemarks, input.id, input.originalTerm],
         ),
       );
       if (input.term !== input.originalTerm) await this.deleteDetails(manager, input.id, input.originalTerm);

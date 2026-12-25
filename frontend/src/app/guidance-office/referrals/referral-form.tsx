@@ -31,12 +31,12 @@ const courseKey = ({ degreeCode, yearLevel }: Pick<Enrollment, 'degreeCode' | 'y
 function initialValues(referral?: Referral): ReferralInput {
   if (referral) {
     // These are shown elsewhere and are not part of the form.
-    const { courseYear: _courseYear, otherRemarks: _otherRemarks, version: _version, ...input } = referral;
+    const { courseYear: _courseYear, version: _version, ...input } = referral;
     return input;
   }
   return {
     term: '', degreeCode: null, yearLevel: null, date: today(), referredBy: null, counselor: null,
-    reasons: [], reasonsGiven: [], recommendations: [], bases: [], academicDifficulty: false, otherReasons: null,
+    reasons: [], reasonsGiven: [], recommendations: [], bases: [], academicDifficulty: false, otherReasons: null, otherRemarks: null,
     prelimSubmitted: false, prelimPerformance: null, prelimAbsences: null, midtermSubmitted: false, midtermPerformance: null, midtermAbsences: null,
   };
 }
@@ -171,6 +171,11 @@ export function ReferralForm({ student, data, referral, onClose, onSaved }: {
               <CheckField label="Academic difficulty" checked={values.academicDifficulty} onChange={(academicDifficulty) => set({ academicDifficulty })} />
               <Textarea aria-label="Explanation of other reasons" placeholder="Explanation (optional)" rows={3} maxLength={1000} className="max-h-60" value={values.otherReasons ?? ''} onChange={(event) => set({ otherReasons: event.target.value })} />
             </fieldset>
+
+            <div className="space-y-2">
+              <Label htmlFor="referral-remarks">Remarks (optional)</Label>
+              <Textarea id="referral-remarks" rows={3} maxLength={2000} className="max-h-60" value={values.otherRemarks ?? ''} onChange={(event) => set({ otherRemarks: event.target.value })} />
+            </div>
 
             <div className="grid gap-6 sm:grid-cols-2">
               {PERIODS.map(({ title, submitted, performance, absences }) => (
