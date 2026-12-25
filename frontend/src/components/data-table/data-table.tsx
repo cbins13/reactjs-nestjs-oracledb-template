@@ -39,6 +39,8 @@ type Props<TData extends RowData> = {
   /** Columns that start hidden (and have no entry in the Columns menu if they cannot be hidden). */
   initialHidden?: string[];
   emptyMessage: string;
+  /** Client mode: show the rows in pages of this size. */
+  pageSize?: number;
 };
 
 const emptyFilters: ColumnFiltersState = [];
@@ -83,7 +85,7 @@ function FilterField<TData extends RowData>({ column }: { column: AnyColumn<TDat
   );
 }
 
-export function DataTable<TData extends RowData>({ columns, data, getRowId, mode, initialHidden = [], emptyMessage }: Props<TData>) {
+export function DataTable<TData extends RowData>({ columns, data, getRowId, mode, initialHidden = [], emptyMessage, pageSize }: Props<TData>) {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -168,6 +170,14 @@ export function DataTable<TData extends RowData>({ columns, data, getRowId, mode
   const hideable = table.getAllLeafColumns().filter((c) => c.getCanHide()) as AnyColumn<TData>[];
   const activeFilters = columnFilters.length;
 
+  const [page, setPage] = useState(1);
+  // Different rows or a different order start again from page 1.
+  useEffect(() => setPage(1), [data, localSorting, localFilters]);
+  const rows = table.getRowModel().rows;
+  const pages = pageSize ? Math.max(1, Math.ceil(rows.length / pageSize)) : 1;
+  const current = Math.min(page, pages);
+  const visibleRows = pageSize ? rows.slice((current - 1) * pageSize, current * pageSize) : rows;
+
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-end gap-3">
@@ -215,10 +225,10 @@ export function DataTable<TData extends RowData>({ columns, data, getRowId, mode
             ))}
           </TableHeader>
           <TableBody>
-            {table.getRowModel().rows.length === 0 && (
+            {rows.length === 0 && (
               <TableRow><TableCell colSpan={Math.max(1, table.getVisibleLeafColumns().length)} className="h-24 text-center text-muted-foreground">{emptyMessage}</TableCell></TableRow>
             )}
-            {table.getRowModel().rows.map((row) => (
+            {visibleRows.map((row) => (
               <TableRow key={row.id}>
                 {row.getVisibleCells().map((cell) => (
                   <TableCell key={cell.id} className={cn(cell.column.columnDef.meta?.align === 'end' && 'text-right')}><table.FlexRender cell={cell} /></TableCell>
@@ -228,6 +238,13 @@ export function DataTable<TData extends RowData>({ columns, data, getRowId, mode
           </TableBody>
         </Table>
       </div>
+      {pages > 1 && (
+        <nav aria-label="Table pages" className="flex items-center justify-end gap-2 text-sm text-muted-foreground">
+          <span className="mr-2">Page {current} of {pages}</span>
+          <Button variant="outline" size="sm" disabled={current === 1} onClick={() => setPage(current - 1)}>Previous</Button>
+          <Button variant="outline" size="sm" disabled={current === pages} onClick={() => setPage(current + 1)}>Next</Button>
+        </nav>
+      )}
     </div>
   );
 }

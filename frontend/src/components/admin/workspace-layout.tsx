@@ -28,12 +28,25 @@ export default async function WorkspaceLayout({ children }: { children: ReactNod
   if (can(session, 'hsu.content.manage'))
     healthServicesLinks.push({ href: '/health-services-unit/content-admin', label: 'Content Admin' });
 
+  const guidanceLinks: NavLink[] = [];
+  if (can(session, 'guidance.students.search', 'guidance.basic-information.view'))
+    guidanceLinks.push({ href: '/guidance-office/basic-information', label: 'Basic Information' });
+  if (can(session, 'guidance.students.search', 'guidance.comments.view'))
+    guidanceLinks.push({ href: '/guidance-office/comments', label: 'Comments' });
+  if (can(session, 'guidance.students.search', 'guidance.referrals.view'))
+    guidanceLinks.push({ href: '/guidance-office/referrals', label: 'Referrals' });
+  if (can(session, 'guidance.reports.view'))
+    guidanceLinks.push({ href: '/guidance-office/reports', label: 'Reports' });
+
   const items: NavItem[] = [
     { href: '/admin', label: 'Overview', icon: 'overview' },
     ...(can(session, 'users.manage') ? [{ href: '/admin/users', label: 'Users', icon: 'users' } as NavItem] : []),
     ...(can(session, 'employees.view') ? [{ href: '/admin/employees', label: 'Employee records', icon: 'employees' } as NavItem] : []),
     ...(healthServicesLinks.length ? [{
       label: 'Health Services Unit', icon: 'healthServices', children: healthServicesLinks,
+    } as const] : []),
+    ...(guidanceLinks.length ? [{
+      label: 'Guidance Office', icon: 'guidance', children: guidanceLinks,
     } as const] : []),
     ...(can(session, 'roles.manage') ? [{ href: '/admin/roles', label: 'Roles & permissions', icon: 'roles' } as NavItem] : []),
     ...(can(session, 'audits.view') ? [{ href: '/admin/audits', label: 'Audit log', icon: 'audits' } as NavItem] : []),

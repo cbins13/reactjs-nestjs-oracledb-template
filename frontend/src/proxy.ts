@@ -59,6 +59,7 @@ export async function proxy(request: NextRequest) {
 export const config = {
   matcher: [
     '/admin/:path*',
+    '/guidance-office/:path*',
     '/health-services-unit/admin/:path*',
     '/health-services-unit/doctors-list/:path*',
     '/health-services-unit/reports/:path*',

@@ -31,6 +31,14 @@ await this.tx.run(async (manager) => {
 });
 ```
 
+### Guidance Office database
+
+The Guidance Office can use a different database from the rest of the application. Set `GUIDANCE_DATABASE_HOST`, `GUIDANCE_DATABASE_SERVICE`, `GUIDANCE_DATABASE_USER` and `GUIDANCE_DATABASE_PASSWORD` (and `GUIDANCE_DATABASE_PORT` if it is not `1521`), or leave them all unset to share the application's connection. If only some are set, the API refuses to start.
+
+The API starts even when that database is unavailable. Guidance pages then show a message, and reconnect on a later request. Migrations, seed scripts and audit records always use the application's own database. `ORACLE_TARGET_VERSION` does not apply to this connection. The driver mode does.
+
+`NODE_ENV=production` selects the university schemas. See `.env.example` for the schema settings.
+
 `BACKEND_PORT` defaults to `3000`. `FRONTEND_URL` defaults to `http://localhost:5173` for CORS. The frontend forwards `/api/*` to `http://localhost:3000`, stripping `/api`. To change the API destination, copy `frontend/.env.example` to `frontend/.env.local` and set `BACKEND_URL` before building or starting Next.js. Restart after changes. This server-only setting is separate from the backend root `.env`.
 
 ## Database setup

@@ -98,7 +98,8 @@ export function reportCharts(rows: ReportRow[]): Chart[] {
   ];
 }
 
-function cell(value: string | null) {
+/** Quotes a CSV value and stops spreadsheets from running it as a formula. */
+export function csvCell(value: string | null) {
   const safe = value ?? '';
   const escaped = /^[\s]*[=+@-]|^[\t\r\n]/.test(safe) ? "'" + safe : safe;
   return '"' + escaped.replaceAll('"', '""') + '"';
@@ -106,9 +107,9 @@ function cell(value: string | null) {
 
 export function toCsv(rows: ReportRow[]) {
   return [
-    TABLE_FIELDS.map(([, label]) => cell(label)).join(','),
+    TABLE_FIELDS.map(([, label]) => csvCell(label)).join(','),
     ...rows.map((row) =>
-      TABLE_FIELDS.map(([field]) => cell(row[field])).join(','),
+      TABLE_FIELDS.map(([field]) => csvCell(row[field])).join(','),
     ),
   ].join('\r\n');
 }

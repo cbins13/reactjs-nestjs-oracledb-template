@@ -75,6 +75,9 @@ export {
   Sunset as AfternoonIcon,
   UserRound as StaffIcon,
 
+  // Guidance Office
+  HeartHandshake as GuidanceIcon,
+
   // Theme
   Sun as LightModeIcon,
   Moon as DarkModeIcon,

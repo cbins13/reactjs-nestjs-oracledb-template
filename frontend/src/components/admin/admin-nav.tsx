@@ -5,7 +5,7 @@ import { usePathname } from 'next/navigation';
 import { motion } from 'motion/react';
 import { HeartPulse } from 'lucide-react';
 import { spring } from '@/lib/motion';
-import { AuditIcon, ChevronDownIcon, EmployeesIcon, OverviewIcon, ProfileIcon, RolesIcon, UsersIcon } from '@/lib/icons';
+import { AuditIcon, ChevronDownIcon, EmployeesIcon, GuidanceIcon, OverviewIcon, ProfileIcon, RolesIcon, UsersIcon } from '@/lib/icons';
 import { cn } from '@/lib/utils';
 
 const ICONS = {
@@ -16,6 +16,7 @@ const ICONS = {
   audits: AuditIcon,
   profile: ProfileIcon,
   healthServices: HeartPulse,
+  guidance: GuidanceIcon,
 };
 
 export type NavLink = { href: string; label: string; icon?: keyof typeof ICONS };

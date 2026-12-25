@@ -24,6 +24,8 @@
     "seed:run": "ts-node -r tsconfig-paths/register src/database/seeders/main.seeder.ts",
     "seed:employees": "ts-node -r tsconfig-paths/register src/database/seed-employees.ts",
     "seed:hsu": "ts-node -r tsconfig-paths/register src/database/seed-hsu.ts",
+    "seed:guidance": "ts-node -r tsconfig-paths/register src/database/seed-guidance.ts",
+    "seed:guidance-students": "ts-node -r tsconfig-paths/register src/database/seed-guidance-students.ts",
     "test": "jest",
     "test:watch": "jest --watch"
   },
